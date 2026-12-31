@@ -60,7 +60,8 @@ try {
   await until('live overview rendered', () => visible('.live-traffic-panel'));
   await until('live connection rows populated', async () => (await evaluate(`document.querySelectorAll('.traffic-row').length`)) >= 3);
   await clearToasts(); await sleep(500);
-  assert((await evaluate(`document.querySelectorAll('.status-item').length`)) === 4, 'system status is compressed into one four-item summary row');
+  assert((await evaluate(`document.querySelectorAll('.status-item').length`)) === 4, 'summary strip shows four metric items');
+  assert((await text('.status-strip')).includes('实时下载') && (await text('.status-strip')).includes('实时上传') && (await text('.status-strip')).includes('内存占用') && (await text('.status-strip')).includes('活跃连接'), 'summary strip shows realtime download, upload, memory and active connections');
   assert((await evaluate(`getComputedStyle(document.querySelector('.rail-nav')).flexDirection`)) === 'column', 'desktop keeps the preferred left navigation');
   assert((await text('.live-traffic-panel')).includes('www.google.com') && (await text('.live-traffic-panel')).includes('dport(443)') && (await text('.live-traffic-panel')).includes('HK 01'), 'live traffic identifies target, matched rule and final exit');
   assert(!(await text('.live-traffic-panel')).includes('未记录命中规则'), 'connections without a rule expression show default-routing semantics instead of an unknown-rule placeholder');

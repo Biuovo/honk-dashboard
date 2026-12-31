@@ -355,6 +355,12 @@ html[data-palette] .compact-traffic-panel .breakdown-head { margin-bottom:8px; }
 html[data-palette] .compact-traffic-panel .traffic-list { max-height:480px; }
 html[data-palette] .compact-traffic-panel .exit-ledger .exit-list { max-height:440px; }
 html[data-palette] .compact-traffic-panel .traffic-row { padding:12px 4px; }
+html[data-palette] .status-item-icon.cyan { background:color-mix(in srgb,var(--up) 12%,transparent); color:var(--up); }
+html[data-palette] .chart-legend-inline { display:flex; align-items:center; gap:16px; color:var(--muted); font-size:11px; }
+html[data-palette] .chart-legend-inline span { display:inline-flex; align-items:center; gap:6px; }
+html[data-palette] .chart-legend-inline i { width:8px; height:8px; border-radius:50%; display:inline-block; }
+html[data-palette] .chart-legend-inline i.down { background:var(--accent); }
+html[data-palette] .chart-legend-inline i.up { background:var(--up); }
 @media(max-width:760px) {
   html[data-palette] .compact-traffic-panel { padding:18px 16px; }
   html[data-palette] .live-traffic-compact-head { align-items:flex-start; flex-direction:column; gap:12px; }

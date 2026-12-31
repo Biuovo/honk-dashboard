@@ -274,11 +274,11 @@ watch(() => store.refreshTick, () => void loadAll())
 
 <template>
   <div class="overview-view final-overview">
-    <section class="status-strip panel" aria-label="系统状态摘要">
-      <div class="status-item"><span class="status-item-icon blue"><Clock3 :size="17" /></span><div><small>运行时间</small><strong>{{ uptime }}</strong></div><em>v{{ store.engineVersion || '—' }}</em></div>
-      <div class="status-item"><span class="status-item-icon purple"><MemoryStick :size="17" /></span><div><small>Honk 内存</small><strong>{{ formatBytes(rss) }}</strong></div><em v-if="hasCgroupLimit">{{ cgroupUsage.toFixed(0) }}%</em></div>
+    <section class="status-strip panel" aria-label="实时指标">
+      <div class="status-item"><span class="status-item-icon blue"><ArrowDown :size="17" /></span><div><small>实时下载</small><strong>{{ formatRate(rates.down) }}</strong></div><em>累计 {{ formatBytes(traffic.bytes?.download) }}</em></div>
+      <div class="status-item"><span class="status-item-icon cyan"><ArrowUp :size="17" /></span><div><small>实时上传</small><strong>{{ formatRate(rates.up) }}</strong></div><em>累计 {{ formatBytes(traffic.bytes?.upload) }}</em></div>
+      <div class="status-item"><span class="status-item-icon purple"><MemoryStick :size="17" /></span><div><small>内存占用</small><strong>{{ formatBytes(rss) }}</strong></div><em v-if="hasCgroupLimit">{{ cgroupUsage.toFixed(0) }}%</em></div>
       <RouterLink to="/connections" class="status-item status-link" title="查看全部活跃连接"><span class="status-item-icon orange"><Waypoints :size="17" /></span><div><small>活跃连接</small><strong>{{ totalConnections }} 条会话</strong></div><em>{{ counts.tcp ?? 0 }} TCP · {{ counts.udp ?? 0 }} UDP</em></RouterLink>
-      <div class="status-item"><span class="status-item-icon green"><ShieldCheck :size="17" /></span><div><small>节点健康</small><strong>{{ healthCounts.good }} / {{ healthNodes.length }} 正常</strong></div><em class="ok">{{ lifecycle.label }}</em></div>
     </section>
 
     <div v-if="errors.includes('runtime')" class="banner error overview-error"><RefreshCw :size="14" />暂时无法读取运行状态，下面显示的是上一次成功的数据。</div>
@@ -286,10 +286,7 @@ watch(() => store.refreshTick, () => void loadAll())
     <section class="panel live-traffic-panel compact-traffic-panel">
       <div class="live-traffic-compact-head">
         <div><h2>实时流量</h2><span class="live-traffic-sub">最近 5 分钟趋势</span></div>
-        <div class="live-rates">
-          <div class="live-rate down"><span class="live-rate-icon"><ArrowDown :size="15" /></span><div><small>下载</small><strong class="value-blue">{{ formatRate(rates.down) }}</strong></div></div>
-          <div class="live-rate up"><span class="live-rate-icon"><ArrowUp :size="15" /></span><div><small>上传</small><strong class="value-cyan">{{ formatRate(rates.up) }}</strong></div></div>
-        </div>
+        <div class="chart-legend-inline"><span><i class="down"></i>下载</span><span><i class="up"></i>上传</span></div>
       </div>
       <TrafficChart :samples="historySamples" compact />
 
