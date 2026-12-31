@@ -68,7 +68,7 @@ try {
   assert(!(await text('.live-traffic-panel')).includes('未记录命中规则'), 'connections without a rule expression show default-routing semantics instead of an unknown-rule placeholder');
   assert((await evaluate(`getComputedStyle(document.querySelector('.traffic-list')).overflowY`)) === 'auto', 'live traffic details scroll inside their fixed-height card');
   assert(await evaluate(`!document.querySelector('.traffic-chart')`), 'duplicate realtime traffic curve panel is removed');
-  assert(await evaluate(`Array.from(document.querySelectorAll('.donut-arc')).every(c => parseFloat(c.getAttribute('stroke-dasharray')) >= 12)`), 'small donut slices are widened to a minimum clickable arc');
+  assert(await evaluate(`Array.from(document.querySelectorAll('.donut-arc')).some(c => parseFloat(c.getAttribute('stroke-dasharray')) < 14)`), 'donut slices keep true visual proportions instead of artificially widening small shares');
   assert(await visible('.composition-strip .donut') && (await text('.composition-strip')).includes('累计构成') && (await text('.composition-strip')).includes('Proxy'), 'cumulative composition donut and per-exit shares are immediately visible');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-tabs, .breakdown-head')).length`).catch(() => 0);
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按规则')).click()`);
@@ -84,8 +84,20 @@ try {
   await evaluate(`document.querySelectorAll('.composition-chip')[1].click()`);
   await until('second chip filter applied', async () => (await text('.exit-filter-pill'))?.includes('直连') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1, 8000);
   await until('donut center clearable', async () => !!(await evaluate(`document.querySelector('.donut-center.clearable')`)), 5000);
-  await evaluate(`document.querySelector('.donut-center').click()`);
-  await until('donut center click clears filter', async () => !(await evaluate(`!!document.querySelector('.exit-filter-pill')`)) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 8000);
+  // Use real CDP mouse clicks so CSS hit-testing (pointer-events, overlap) is exercised for real.
+  const centerPoint = await evaluate(`(() => { const r = document.querySelector('.donut-center').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: centerPoint.x, y: centerPoint.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: centerPoint.x, y: centerPoint.y, button: 'left', clickCount: 1 });
+  await until('real mouse click on donut center clears filter', async () => !(await evaluate(`!!document.querySelector('.exit-filter-pill')`)) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 8000);
+  // Real mouse click on the ring band itself selects the first exit (Proxy).
+  const ringPoint = await evaluate(`(() => { const svg = document.querySelector('.composition-strip .donut svg'); const ctm = svg.getScreenCTM(); const p = new DOMPoint(90, 90 - 68).matrixTransform(ctm); return { x: p.x, y: p.y }; })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: ringPoint.x, y: ringPoint.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: ringPoint.x, y: ringPoint.y, button: 'left', clickCount: 1 });
+  await until('real mouse click on ring band selects Proxy', async () => (await text('.exit-filter-pill'))?.includes('Proxy') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1, 8000);
+  const centerPoint2 = await evaluate(`(() => { const r = document.querySelector('.donut-center').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: centerPoint2.x, y: centerPoint2.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: centerPoint2.x, y: centerPoint2.y, button: 'left', clickCount: 1 });
+  await until('center click clears again after ring selection', async () => !(await evaluate(`!!document.querySelector('.exit-filter-pill')`)) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 8000);
   await evaluate(`document.querySelector('.composition-title .link-btn').click()`);
   assert(await evaluate(`!document.querySelector('.exit-filter-pill')`) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 'view-all link clears selection and shows the full ledger');
   await until('destination ledger rendered', async () => (await text('.exit-ledger')).includes('Proxy') && (await text('.exit-ledger')).includes('直连'));
