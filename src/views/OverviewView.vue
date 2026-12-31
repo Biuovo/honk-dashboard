@@ -6,6 +6,7 @@ import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
 import TrafficChart from '../components/TrafficChart.vue'
 import DonutChart from '../components/DonutChart.vue'
+import Sparkline from '../components/Sparkline.vue'
 
 const store = useAppStore()
 const runtime = ref<any>(null)
@@ -289,11 +290,31 @@ watch(() => store.refreshTick, () => void loadAll())
 
 <template>
   <div class="overview-view final-overview">
-    <section class="status-strip panel" aria-label="实时指标">
-      <div class="status-item"><span class="status-item-icon blue"><ArrowDown :size="17" /></span><div><small>实时下载</small><strong>{{ formatRate(rates.down) }}</strong></div><em>累计 {{ formatBytes(traffic.bytes?.download) }}</em></div>
-      <div class="status-item"><span class="status-item-icon cyan"><ArrowUp :size="17" /></span><div><small>实时上传</small><strong>{{ formatRate(rates.up) }}</strong></div><em>累计 {{ formatBytes(traffic.bytes?.upload) }}</em></div>
-      <div class="status-item"><span class="status-item-icon purple"><MemoryStick :size="17" /></span><div><small>内存占用</small><strong>{{ formatBytes(rss) }}</strong></div><em v-if="hasCgroupLimit">{{ cgroupUsage.toFixed(0) }}%</em></div>
-      <RouterLink to="/connections" class="status-item status-link" title="查看全部活跃连接"><span class="status-item-icon orange"><Waypoints :size="17" /></span><div><small>活跃连接</small><strong>{{ totalConnections }} 条会话</strong></div><em>{{ counts.tcp ?? 0 }} TCP · {{ counts.udp ?? 0 }} UDP</em></RouterLink>
+    <section class="kpi-grid final-kpi-grid stagger" aria-label="实时指标">
+      <article class="kpi-card panel">
+        <div class="kpi-head"><span class="kpi-icon down"><ArrowDown :size="16" /></span><span class="kpi-label">实时下载</span><span class="kpi-badge">DOWN</span></div>
+        <div class="kpi-value">{{ formatRate(rates.down) }}</div>
+        <Sparkline :values="downHistory" color="var(--accent)" :height="40" />
+        <div class="kpi-foot"><span>累计下载</span><b>{{ formatBytes(traffic.bytes?.download) }}</b></div>
+      </article>
+      <article class="kpi-card panel">
+        <div class="kpi-head"><span class="kpi-icon up"><ArrowUp :size="16" /></span><span class="kpi-label">实时上传</span><span class="kpi-badge">UP</span></div>
+        <div class="kpi-value">{{ formatRate(rates.up) }}</div>
+        <Sparkline :values="upHistory" color="var(--up)" :height="40" />
+        <div class="kpi-foot"><span>累计上传</span><b>{{ formatBytes(traffic.bytes?.upload) }}</b></div>
+      </article>
+      <article class="kpi-card panel">
+        <div class="kpi-head"><span class="kpi-icon memory"><MemoryStick :size="16" /></span><span class="kpi-label">内存占用</span><span class="kpi-badge">RSS</span></div>
+        <div class="kpi-value">{{ formatBytes(rss) }}</div>
+        <Sparkline :values="memoryValues" color="var(--accent-2)" :height="40" />
+        <div class="kpi-foot"><span>cgroup {{ formatBytes(cgroup?.current_bytes) }}</span><b v-if="hasCgroupLimit">{{ cgroupUsage.toFixed(1) }}%</b></div>
+      </article>
+      <RouterLink to="/connections" class="kpi-card panel kpi-conn-card status-link" title="查看全部活跃连接">
+        <div class="kpi-head"><span class="kpi-icon conn"><Waypoints :size="16" /></span><span class="kpi-label">活跃连接</span><span class="kpi-badge">LIVE</span></div>
+        <div class="kpi-value">{{ totalConnections }}</div>
+        <div class="conn-split"><div><span class="split-dot tcp"></span><div><b>{{ counts.tcp ?? '—' }}</b><small>TCP</small></div></div><div><span class="split-dot udp"></span><div><b>{{ counts.udp ?? '—' }}</b><small>UDP</small></div></div></div>
+        <div class="kpi-foot"><span>Honk 观察到的用户态连接</span></div>
+      </RouterLink>
     </section>
 
     <div v-if="errors.includes('runtime')" class="banner error overview-error"><RefreshCw :size="14" />暂时无法读取运行状态，下面显示的是上一次成功的数据。</div>
