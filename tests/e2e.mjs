@@ -77,34 +77,39 @@ try {
   assert((await text('.traffic-list')).includes('2 条活跃连接') || (await text('.traffic-list')).includes('条活跃连接'), 'traffic can be aggregated by matched rule');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按连接')).click()`);
   await evaluate(`document.querySelectorAll('.composition-chip')[0].click()`);
-  assert(await evaluate(`document.querySelectorAll('.breakdown-head .segmented button')[2].classList.contains('active')`), 'clicking a composition exit chip switches to the per-exit cumulative tab');
-  await until('composition chip filters to that exit detail', async () => (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1 && (await text('.exit-ledger'))?.includes('Proxy') && (await text('.exit-filter-pill'))?.includes('Proxy'), 8000);
+  assert(await evaluate(`document.querySelectorAll('.breakdown-head .segmented button')[0].classList.contains('active')`), 'clicking a composition exit chip opens concrete live connections');
+  await until('composition chip filters live connections to Proxy', async () => (await text('.exit-context-bar'))?.includes('Proxy') && (await text('.traffic-list')).includes('www.google.com') && (await evaluate(`document.querySelectorAll('.traffic-list .traffic-row').length`)) === 1, 8000);
   await evaluate(`window.scrollTo(0, 0)`); await sleep(150); await screenshot('02d-overview-exit-linked.png');
-  await evaluate(`document.querySelector('.exit-filter-pill button').click()`);
-  await until('exit filter clear restores all exit rows', async () => (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 8000);
-  await until('composition chips available after clear', async () => (await evaluate(`document.querySelectorAll('.composition-chip').length`)) >= 2, 8000);
+  // Clicking "view in Connections page" navigates with a pre-filled search query.
+  await evaluate(`document.querySelector('.exit-context-actions a').click()`);
+  await until('jump to connections page pre-fills exit search', async () => (await evaluate(`location.hash`)).includes('#/connections?q=') && (await evaluate(`document.querySelector('#conn-search')?.value`)) === 'Proxy', 8000);
+  await until('connections page filtered to Proxy rows', async () => (await evaluate(`document.querySelectorAll('.conn-table tbody tr').length`)) >= 1 && (await text('.conn-panel')).includes('www.google.com'), 8000);
+  await evaluate(`document.querySelector('.rail-item[data-nav="overview"]').click()`); await until('overview restored after connection jump', () => visible('.live-traffic-panel'));
+  await until('composition chips visible after nav back', async () => (await evaluate(`document.querySelectorAll('.composition-chip').length`)) >= 2, 8000);
   await evaluate(`document.querySelectorAll('.composition-chip')[1].click()`);
-  await until('second chip filter applied', async () => (await text('.exit-filter-pill'))?.includes('直连') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1, 8000);
+  await until('direct exit chip shows direct connections', async () => (await text('.exit-context-bar'))?.includes('直连') && (await text('.traffic-list')).includes('dns.google'), 8000);
   await until('donut center clearable', async () => !!(await evaluate(`document.querySelector('.donut-center.clearable')`)), 5000);
-  // Use real CDP mouse clicks so CSS hit-testing (pointer-events, overlap) is exercised for real.
   const centerPoint = await evaluate(`(() => { const r = document.querySelector('.donut-center').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: centerPoint.x, y: centerPoint.y, button: 'left', clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: centerPoint.x, y: centerPoint.y, button: 'left', clickCount: 1 });
-  await until('real mouse click on donut center clears filter', async () => !(await evaluate(`!!document.querySelector('.exit-filter-pill')`)) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 8000);
-  // Real mouse click on the ring band itself selects the first exit (Proxy).
+  await until('real mouse click on donut center clears connection filter', async () => !(await evaluate(`!!document.querySelector('.exit-context-bar')`)) && (await evaluate(`document.querySelectorAll('.traffic-list .traffic-row').length`)) >= 3, 8000);
   const ringPoint = await evaluate(`(() => { const svg = document.querySelector('.composition-strip .donut svg'); const ctm = svg.getScreenCTM(); const p = new DOMPoint(90, 90 - 68).matrixTransform(ctm); return { x: p.x, y: p.y }; })()`);
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: ringPoint.x, y: ringPoint.y, button: 'left', clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: ringPoint.x, y: ringPoint.y, button: 'left', clickCount: 1 });
-  await until('real mouse click on ring band selects Proxy', async () => (await text('.exit-filter-pill'))?.includes('Proxy') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1, 8000);
-  const centerPoint2 = await evaluate(`(() => { const r = document.querySelector('.donut-center').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: centerPoint2.x, y: centerPoint2.y, button: 'left', clickCount: 1 });
-  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: centerPoint2.x, y: centerPoint2.y, button: 'left', clickCount: 1 });
-  await until('center click clears again after ring selection', async () => !(await evaluate(`!!document.querySelector('.exit-filter-pill')`)) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 8000);
-  await evaluate(`document.querySelector('.composition-title .link-btn').click()`);
-  assert(await evaluate(`!document.querySelector('.exit-filter-pill')`) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 'view-all link clears selection and shows the full ledger');
-  await until('destination ledger rendered', async () => (await text('.exit-ledger')).includes('Proxy') && (await text('.exit-ledger')).includes('直连'));
-  assert(!(await text('.exit-ledger')).includes('HK 01'), 'destination ledger excludes duplicate per-node accounting rows');
+  await until('real mouse click on ring band shows Proxy connections', async () => (await text('.exit-context-bar'))?.includes('Proxy') && (await text('.traffic-list')).includes('www.google.com'), 8000);
+  await evaluate(`document.querySelector('.exit-clear-btn').click()`);
+  await until('clear button restores all live connections', async () => !(await evaluate(`!!document.querySelector('.exit-context-bar')`)) && (await evaluate(`document.querySelectorAll('.traffic-list .traffic-row').length`)) >= 3, 8000);
+  // Drill down from an exit ledger row into its concrete connections.
+  await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按出口累计')).click()`);
+  await until('exit ledger rendered', async () => (await text('.exit-ledger')).includes('Proxy') && (await text('.exit-ledger')).includes('直连'));
+  await evaluate(`document.querySelector('.exit-row.clickable').click()`);
+  await until('clicking exit row drills into its live connections', async () => !!(await evaluate(`document.querySelector('.exit-context-bar')`)) && (await evaluate(`document.querySelectorAll('.breakdown-head .segmented button')[0].classList.contains('active')`)), 8000);
+  await evaluate(`document.querySelector('.exit-clear-btn').click()`);
+  await until('filter cleared before ledger view screenshot', async () => !(await evaluate(`!!document.querySelector('.exit-context-bar')`)), 8000);
   assert(!(await evaluate(`!!document.querySelector('.destination-full')`)), 'standalone duplicate destination card is removed after merging into tabs');
+  await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按出口累计')).click()`);
+  await until('exit ledger visible before assertions', async () => (await text('.exit-ledger'))?.includes('Proxy'));
+  assert(!(await text('.exit-ledger')).includes('HK 01'), 'destination ledger excludes duplicate per-node accounting rows');
   await evaluate(`(() => { const input = document.querySelector('.exit-ledger-tools input, .exit-ledger input'); input.value = 'Proxy'; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   assert((await evaluate(`Array.from(document.querySelectorAll('.exit-row')).filter(el => !el.hidden).length`)) === 1, 'destination search filters exits');
   await evaluate(`(() => { const input = document.querySelector('.exit-ledger input'); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
@@ -118,6 +123,7 @@ try {
   await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(250); await screenshot('02-overview-bottom-light.png'); await evaluate(`window.scrollTo(0, 0)`);
   await evaluate(`document.querySelector('.status-link').click()`);
   await until('active connection summary links to connections page', async () => (await evaluate(`location.hash`)) === '#/connections' && (await evaluate(`document.querySelectorAll('.conn-table tbody tr').length`)) >= 3);
+  assert(await evaluate(`parseFloat(getComputedStyle(document.querySelector('.conn-table .cell-strong')).fontSize) >= 13`), 'connections page main text is enlarged for readability');
   await evaluate(`document.querySelector('.rail-item[data-nav="overview"]').click()`); await until('overview restored', () => visible('.live-traffic-panel'));
 
   await evaluate(`document.querySelector('.rail-item[data-nav="proxies"]').click()`);

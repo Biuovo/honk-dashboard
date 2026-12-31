@@ -87,7 +87,7 @@ function onSvgClick(event: MouseEvent) {
     </svg>
     <div class="donut-center" :class="{ clearable: !!selectedName }" :title="selectedName ? '点击取消筛选，显示全部出口' : undefined" @click.stop="$emit('clear')">
       <strong>{{ highlight ? (slices.find(x => x.name === highlight)?.name || centerValue) : centerValue }}</strong>
-      <span v-if="highlight && slices.find(x => x.name === highlight)">{{ (slices.find(x => x.name === highlight)!.fraction * 100).toFixed(1) }}% · 点击筛选</span>
+      <span v-if="highlight && slices.find(x => x.name === highlight)">{{ (slices.find(x => x.name === highlight)!.fraction * 100).toFixed(1) }}%{{ selectedName === highlight ? ' · 已选中' : '' }}</span>
       <span v-else>{{ centerLabel }}</span>
       <small v-if="selectedName" class="donut-clear-hint">点中心取消筛选</small>
     </div>

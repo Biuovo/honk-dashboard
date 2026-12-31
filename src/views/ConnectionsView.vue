@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleX, Clock3, Download, Link2, Pause, Play, RefreshCw, Search, Upload, Waypoints, X } from 'lucide-vue-next'
 import { api, ApiError, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
+import { useRoute } from 'vue-router'
 import { formatBytes, formatClock, formatDate, formatDuration, formatRate, num, numOrNull } from '../utils/format'
 
 type SortKey = 'recent' | 'upload' | 'download' | 'duration' | 'target'
@@ -13,7 +14,9 @@ const rows = ref<ConnRow[]>([])
 const loading = ref(false)
 const error = ref('')
 const updatedAt = ref(0)
-const query = ref('')
+const route = useRoute()
+const query = ref(String(route.query.q || ''))
+watch(() => route.query.q, value => { query.value = String(value || '') })
 const proto = ref<'all' | 'tcp' | 'udp'>('all')
 const paused = ref(false)
 const interval = ref(4000)
@@ -51,7 +54,7 @@ const filtered = computed(() => {
   const list = rows.value.filter(r => {
     if (proto.value !== 'all' && r.proto !== proto.value) return false
     if (!q) return true
-    return [r.id, r.pname, r.src, r.dst, r.domain, r.outbound, r.rule, r.srcMac, ...r.chain].filter(Boolean).join(' ').toLowerCase().includes(q)
+    return [r.id, r.pname, r.src, r.dst, r.domain, r.outbound, r.rule, r.srcMac, chainText(r), ...r.chain].filter(Boolean).join(' ').toLowerCase().includes(q)
   })
   const dir = sortDir.value === 'asc' ? 1 : -1
   return list.sort((a, b) => {

@@ -235,6 +235,7 @@ function connectionRuleText(row: any) {
 const liveConnections = computed(() => connections.value.map((row: any, index: number) => {
   const chain = Array.isArray(row.chain) ? row.chain : []
   const last = chain[chain.length - 1]
+  const chainNames = chain.map((id: string) => entityNames.value[id] || id)
   return {
     id: row.id || index,
     target: row.domain || row.dst || '未知目标',
@@ -242,6 +243,10 @@ const liveConnections = computed(() => connections.value.map((row: any, index: n
     protocol: row._protocol || 'TCP',
     rule: connectionRuleText(row),
     exit: (last && entityNames.value[last]) || row.outbound || '未知出口',
+    chainLabel: chainNames.length ? chainNames.join(' → ') : (row.outbound || '直连'),
+    rawOutbound: String(row.outbound || ''),
+    rawChainIds: chain.map(String),
+    rawChainNames: chainNames.map(String),
     down: num(row.download_bytes_per_second),
     up: num(row.upload_bytes_per_second),
   }
@@ -256,11 +261,36 @@ const trafficRules = computed(() => {
   return [...rows.values()].sort((a, b) => (b.down + b.up) - (a.down + a.up))
 })
 const selectedExitFilter = computed(() => outboundDisplay.value.find(item => item.key === selectedExitKey.value) || null)
+function exitVariants(item: { key: string; name: string }) {
+  const rawName = item.key.split('\0')[1] || item.name
+  const set = new Set([rawName, item.name].filter(Boolean).map(v => String(v).toLowerCase()))
+  for (const v of Array.from(set)) {
+    if (v === 'direct' || v === '直连') { set.add('direct'); set.add('直连') }
+    if (v === 'block' || v === 'reject' || v === '拦截') { set.add('block'); set.add('reject'); set.add('拦截') }
+  }
+  return set
+}
+const filteredLiveConnections = computed(() => {
+  const item = selectedExitFilter.value
+  if (!item) return liveConnections.value
+  if (item.key === '__unattributed' || item.kind === 'unattributed') return []
+  const variants = exitVariants(item)
+  return liveConnections.value.filter(row =>
+    variants.has(row.rawOutbound.toLowerCase()) ||
+    row.rawChainIds.some((id: string) => variants.has(id.toLowerCase())) ||
+    row.rawChainNames.some((n: string) => variants.has(n.toLowerCase()))
+  )
+})
+const exitRouteQuery = computed(() => {
+  const item = selectedExitFilter.value
+  if (!item) return ''
+  return item.key.split('\0')[1] || item.name
+})
 function selectExit(name: string) {
   const item = outboundDisplay.value.find(entry => entry.name === name)
   selectedExitKey.value = item ? item.key : ''
   exitSearch.value = ''
-  trafficTab.value = 'exits'
+  trafficTab.value = 'connections'
 }
 function clearExitFilter() {
   selectedExitKey.value = ''
@@ -363,17 +393,21 @@ watch(() => store.refreshTick, () => void loadAll())
           </div>
         </div>
         <div class="breakdown-head">
-          <div><h3>流量明细</h3><p>{{ trafficTab === 'exits' ? '按策略组或内置出口查看运行累计流量' : '看清当前速率来自哪条连接、命中哪条规则' }}</p></div>
+          <div><h3>流量明细</h3><p>{{ selectedExitFilter ? `正在查看经「${selectedExitFilter.name}」出站的实时连接` : trafficTab === 'exits' ? '按策略组或内置出口查看运行累计；点击任一出口查看具体连接' : '看清当前速率来自哪条连接、命中哪条规则' }}</p></div>
           <div class="segmented"><button type="button" :class="{ active: trafficTab === 'connections' }" @click="trafficTab = 'connections'">按连接</button><button type="button" :class="{ active: trafficTab === 'rules' }" @click="trafficTab = 'rules'">按规则</button><button type="button" :class="{ active: trafficTab === 'exits' }" @click="trafficTab = 'exits'">按出口累计</button></div>
         </div>
+        <div v-if="selectedExitFilter && trafficTab !== 'exits'" class="exit-context-bar">
+          <div class="exit-context-main"><span class="exit-context-dot" :style="{ background: selectedExitFilter.color }"></span><strong>{{ selectedExitFilter.name }}</strong><span class="exit-context-meta">累计 {{ formatBytes(selectedExitFilter.value) }} · 占 {{ exitPercent(selectedExitFilter).toFixed(1) }}%</span><span class="exit-context-count">匹配 {{ filteredLiveConnections.length }} 条实时连接</span></div>
+          <div class="exit-context-actions"><RouterLink :to="{ path: '/connections', query: { q: exitRouteQuery } }" class="link-btn">去实时连接页查看</RouterLink><button type="button" class="btn exit-clear-btn" @click="clearExitFilter">× 清除筛选</button></div>
+        </div>
         <div v-if="trafficTab === 'connections'" class="traffic-list">
-          <div v-for="row in liveConnections" :key="row.id" class="traffic-row">
+          <div v-for="row in filteredLiveConnections" :key="row.id" class="traffic-row">
             <div class="traffic-target"><strong>{{ row.target }}</strong><small>{{ row.source }} · {{ row.protocol }}</small></div>
-            <div><span class="rule-chip">{{ row.rule }}</span></div>
-            <span class="traffic-exit"><i></i>{{ row.exit }}</span>
+            <div><span class="rule-chip" :title="row.rule">{{ row.rule }}</span><small class="traffic-chain" v-if="row.chainLabel !== row.exit">链路：{{ row.chainLabel }}</small></div>
+            <span class="traffic-exit" title="最终出站"><i></i>{{ row.exit }}</span>
             <div class="traffic-rate"><strong>↓ {{ formatRate(row.down) }}</strong><small>↑ {{ formatRate(row.up) }}</small></div>
           </div>
-          <div v-if="!liveConnections.length" class="empty compact"><Network :size="22" /><strong>当前没有活跃连接</strong></div>
+          <div v-if="!filteredLiveConnections.length" class="empty compact"><Network :size="22" /><strong>{{ selectedExitFilter ? '该出口当前没有匹配的可见实时连接' : '当前没有活跃连接' }}</strong><span v-if="selectedExitFilter?.kind === 'unattributed'">“未归属”为账本差额，无法对应到具体连接。</span></div>
         </div>
         <div v-else-if="trafficTab === 'rules'" class="traffic-list">
           <div v-for="row in trafficRules" :key="row.key" class="traffic-row">
@@ -391,14 +425,14 @@ watch(() => store.refreshTick, () => void loadAll())
             <div class="destination-tools"><label class="exit-search"><Search :size="14" /><input v-model="exitSearch" placeholder="搜索出口"></label><select v-model="exitSort" aria-label="出口排序"><option value="bytes">按流量</option><option value="name">按名称</option><option value="recent">按近期新增</option></select><button class="btn" type="button" @click="exitsExpanded = !exitsExpanded">{{ exitsExpanded ? '收起列表' : '展开全部' }}</button></div>
           </div>
           <div v-if="sortedExits.length" class="exit-list">
-            <article v-for="item in sortedExits" :key="item.key" class="exit-row">
+            <article v-for="item in sortedExits" :key="item.key" class="exit-row clickable" :class="{ selected: selectedExitKey === item.key }" title="点击查看该出口的具体实时连接" @click="selectExit(item.name)">
               <div class="exit-name"><i :style="{ background: item.color }"></i><div><strong>{{ item.name }}</strong><small>{{ item.kind === 'builtin' ? '内置出口' : item.kind === 'group' ? '策略组' : '其他出口' }} · {{ item.active }} 条活跃连接</small></div></div>
               <div class="exit-value"><strong>{{ formatBytes(item.value) }}</strong><small>{{ exitPercent(item).toFixed(1) }}%</small></div>
               <div class="exit-share"><span><i :style="{ width: Math.max(.3, exitPercent(item)) + '%', background: item.color }"></i></span><em v-if="item.recent === null">采样中…</em><em v-else-if="item.recent === undefined">无法归因</em><em v-else-if="item.recent > 0">+{{ formatBytes(item.recent) }} / 5 秒</em><em v-else class="idle">近 5 秒无新增</em></div>
             </article>
           </div>
           <div v-else class="empty compact"><Network :size="22" /><strong>{{ exitSearch ? '没有匹配的出口' : '还没有可显示的累计流量' }}</strong></div>
-          <div class="destination-foot"><span>{{ selectedExitFilter ? '正在显示所选出口的明细；点击上方“×”恢复全部出口。' : '出口较多时在列表内部滚动；点击“展开全部”也可完整显示。' }}</span><span>显示 {{ sortedExits.length }} / {{ outboundDisplay.length }}</span></div>
+          <div class="destination-foot"><span>{{ selectedExitFilter ? '点击“× 清除筛选”恢复全部连接；也可点圆环中心取消。' : '点击任一出口行即可查看经过它的具体实时连接；出口较多时在列表内部滚动。' }}</span><span>显示 {{ sortedExits.length }} / {{ outboundDisplay.length }}</span></div>
         </div>
       </section>
     </section>
