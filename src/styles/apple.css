@@ -380,6 +380,14 @@ html[data-palette] .composition-chip i { width:8px; height:8px; border-radius:50
 html[data-palette] .composition-chip .chip-name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 html[data-palette] .composition-chip b { margin-left:auto; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 html[data-palette] .composition-chip small { color:var(--muted); font-size:10px; min-width:58px; text-align:right; white-space:nowrap; }
+html[data-palette] .composition-chip { cursor:pointer; text-align:left; font-family:inherit; transition:border-color .15s,box-shadow .15s,background .15s; border:1px solid transparent; }
+html[data-palette] .composition-chip:hover { background:var(--accent-soft); border-color:color-mix(in srgb,var(--chip-color) 35%,transparent); }
+html[data-palette] .composition-chip.selected { background:var(--surface); border-color:var(--chip-color); box-shadow:0 0 0 2px color-mix(in srgb,var(--chip-color) 16%,transparent); }
+html[data-palette] .composition-title { align-items:center; }
+html[data-palette] .link-btn { margin-left:auto; border:0; background:transparent; color:var(--accent); font:inherit; font-size:11px; font-weight:600; cursor:pointer; padding:3px 6px; border-radius:6px; }
+html[data-palette] .link-btn:hover { background:var(--accent-soft); }
+html[data-palette] .exit-filter-pill { display:inline-flex; align-items:center; gap:8px; padding:5px 7px 5px 11px; border-radius:99px; background:var(--accent-soft); color:var(--accent); font-size:11px; font-weight:600; }
+html[data-palette] .exit-filter-pill button { width:18px; height:18px; border-radius:50%; border:0; background:color-mix(in srgb,var(--accent) 15%,transparent); color:var(--accent); font-size:13px; line-height:1; display:grid; place-items:center; padding:0; cursor:pointer; }
 @media(max-width:760px) {
   html[data-palette] .composition-strip { align-items:flex-start; flex-direction:column; gap:12px; }
   html[data-palette] .composition-copy, html[data-palette] .composition-legend { width:100%; }

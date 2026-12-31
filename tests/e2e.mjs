@@ -72,8 +72,16 @@ try {
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按规则')).click()`);
   assert((await text('.traffic-list')).includes('2 条活跃连接') || (await text('.traffic-list')).includes('条活跃连接'), 'traffic can be aggregated by matched rule');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按连接')).click()`);
-  await evaluate(`document.querySelector('.composition-strip').click()`);
-  assert(await evaluate(`document.querySelectorAll('.breakdown-head .segmented button')[2].classList.contains('active')`), 'clicking composition donut switches to the per-exit cumulative tab');
+  await evaluate(`document.querySelectorAll('.composition-chip')[0].click()`);
+  assert(await evaluate(`document.querySelectorAll('.breakdown-head .segmented button')[2].classList.contains('active')`), 'clicking a composition exit chip switches to the per-exit cumulative tab');
+  await until('composition chip filters to that exit detail', async () => (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1 && (await text('.exit-ledger'))?.includes('Proxy') && (await text('.exit-filter-pill'))?.includes('Proxy'), 8000);
+  await evaluate(`window.scrollTo(0, 0)`); await sleep(150); await screenshot('02d-overview-exit-linked.png');
+  await evaluate(`document.querySelector('.exit-filter-pill button').click()`);
+  assert((await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 'clearing the exit filter pill restores all exits');
+  await evaluate(`document.querySelectorAll('.composition-chip')[1].click()`);
+  assert((await text('.exit-filter-pill'))?.includes('直连') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1, 'clicking another composition chip links to that exit');
+  await evaluate(`document.querySelector('.composition-title .link-btn').click()`);
+  assert(await evaluate(`!document.querySelector('.exit-filter-pill')`) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 'view-all link clears selection and shows the full ledger');
   await until('destination ledger rendered', async () => (await text('.exit-ledger')).includes('Proxy') && (await text('.exit-ledger')).includes('直连'));
   assert(!(await text('.exit-ledger')).includes('HK 01'), 'destination ledger excludes duplicate per-node accounting rows');
   assert(!(await evaluate(`!!document.querySelector('.destination-full')`)), 'standalone duplicate destination card is removed after merging into tabs');

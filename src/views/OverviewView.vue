@@ -218,6 +218,7 @@ const liveUpLast = computed(() => lastHistory.value ? numOrNull(lastHistory.valu
 const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i % colors.length]])))
 
 const trafficTab = ref<'connections' | 'rules' | 'exits'>('connections')
+const selectedExitKey = ref('')
 const exitSearch = ref('')
 const exitSort = ref<'bytes' | 'name' | 'recent'>('bytes')
 const exitsExpanded = ref(false)
@@ -254,9 +255,21 @@ const trafficRules = computed(() => {
   }
   return [...rows.values()].sort((a, b) => (b.down + b.up) - (a.down + a.up))
 })
+const selectedExitFilter = computed(() => outboundDisplay.value.find(item => item.key === selectedExitKey.value) || null)
+function selectExit(name: string) {
+  const item = outboundDisplay.value.find(entry => entry.name === name)
+  selectedExitKey.value = item ? item.key : ''
+  exitSearch.value = ''
+  trafficTab.value = 'exits'
+}
+function showAllExits() {
+  selectedExitKey.value = ''
+  exitSearch.value = ''
+  trafficTab.value = 'exits'
+}
 const sortedExits = computed(() => {
   const q = exitSearch.value.trim().toLowerCase()
-  return outboundDisplay.value.filter(item => !q || item.name.toLowerCase().includes(q)).sort((a, b) => {
+  return outboundDisplay.value.filter(item => (!selectedExitKey.value || item.key === selectedExitKey.value) && (!q || item.name.toLowerCase().includes(q))).sort((a, b) => {
     if (exitSort.value === 'name') return a.name.localeCompare(b.name)
     if (exitSort.value === 'recent') return (b.recent || 0) - (a.recent || 0)
     return b.value - a.value
@@ -293,14 +306,14 @@ watch(() => store.refreshTick, () => void loadAll())
       <TrafficChart :samples="historySamples" compact />
 
       <section class="live-breakdown">
-        <div v-if="outboundDisplay.length" class="composition-strip" role="button" tabindex="0" title="点击查看按出口累计明细" @click="trafficTab = 'exits'" @keydown.enter="trafficTab = 'exits'">
-          <div class="composition-donut"><DonutChart :items="compositionItems" :center-value="formatBytes(outboundTotal)" center-label="累计流量" /></div>
+        <div v-if="outboundDisplay.length" class="composition-strip" :class="{ filtered: !!selectedExitFilter }">
+          <div class="composition-donut"><DonutChart :items="compositionItems" :selected-name="selectedExitFilter?.name" :center-value="formatBytes(outboundTotal)" center-label="累计流量" @select="selectExit" /></div>
           <div class="composition-copy">
-            <div class="composition-title"><strong>累计构成</strong><span>点击圆环或色块查看出口明细</span></div>
+            <div class="composition-title"><strong>累计构成</strong><span>点击色块查看对应明细</span><button type="button" class="link-btn" @click="showAllExits">查看全部</button></div>
             <div class="composition-legend">
-              <div v-for="item in compositionItems" :key="item.key" class="composition-chip" :style="{ '--chip-color': item.color }">
+              <button v-for="item in compositionItems" :key="item.key" type="button" class="composition-chip" :class="{ selected: selectedExitKey === item.key }" :style="{ '--chip-color': item.color }" :title="`查看「${item.name}」的累计明细`" @click="selectExit(item.name)">
                 <i></i><span class="chip-name">{{ item.name }}</span><b>{{ exitPercent(item).toFixed(1) }}%</b><small>{{ formatBytes(item.value) }}</small>
-              </div>
+              </button>
             </div>
           </div>
         </div>
@@ -328,7 +341,8 @@ watch(() => store.refreshTick, () => void loadAll())
         </div>
         <div v-else class="exit-ledger" :class="{ 'show-all': exitsExpanded }">
           <div class="exit-ledger-bar">
-            <span class="exit-ledger-total">{{ sortedExits.length }} 个出口 · 累计 {{ formatBytes(outboundTotal) }}</span>
+            <span v-if="selectedExitFilter" class="exit-filter-pill">当前出口：{{ selectedExitFilter.name }}<button type="button" title="清除出口筛选" aria-label="清除出口筛选" @click="selectedExitKey = ''">×</button></span>
+            <span v-else class="exit-ledger-total">{{ sortedExits.length }} 个出口 · 累计 {{ formatBytes(outboundTotal) }}</span>
             <div class="destination-tools"><label class="exit-search"><Search :size="14" /><input v-model="exitSearch" placeholder="搜索出口"></label><select v-model="exitSort" aria-label="出口排序"><option value="bytes">按流量</option><option value="name">按名称</option><option value="recent">按近期新增</option></select><button class="btn" type="button" @click="exitsExpanded = !exitsExpanded">{{ exitsExpanded ? '收起列表' : '展开全部' }}</button></div>
           </div>
           <div v-if="sortedExits.length" class="exit-list">
@@ -339,7 +353,7 @@ watch(() => store.refreshTick, () => void loadAll())
             </article>
           </div>
           <div v-else class="empty compact"><Network :size="22" /><strong>{{ exitSearch ? '没有匹配的出口' : '还没有可显示的累计流量' }}</strong></div>
-          <div class="destination-foot"><span>出口较多时在列表内部滚动；点击“展开全部”也可完整显示。</span><span>显示 {{ sortedExits.length }} / {{ outboundDisplay.length }}</span></div>
+          <div class="destination-foot"><span>{{ selectedExitFilter ? '正在显示所选出口的明细；点击上方“×”恢复全部出口。' : '出口较多时在列表内部滚动；点击“展开全部”也可完整显示。' }}</span><span>显示 {{ sortedExits.length }} / {{ outboundDisplay.length }}</span></div>
         </div>
       </section>
     </section>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-const props = defineProps<{ items: { name: string; value: number; color: string }[]; centerValue: string; centerLabel: string }>()
+const props = defineProps<{ items: { name: string; value: number; color: string }[]; centerValue: string; centerLabel: string; selectedName?: string }>()
+defineEmits<{ select: [name: string] }>()
 const R = 68, C = 2 * Math.PI * R
 const total = computed(() => props.items.reduce((sum, item) => sum + item.value, 0))
 const slices = computed(() => {
@@ -20,7 +21,7 @@ const slices = computed(() => {
   <div class="donut">
     <svg viewBox="0 0 180 180" role="img" aria-label="出站流量占比">
       <circle class="track" cx="90" cy="90" :r="R" />
-      <circle v-for="s in slices" :key="s.name" cx="90" cy="90" :r="R" :stroke="s.color" :stroke-dasharray="`${s.length.toFixed(2)} ${(C - s.length).toFixed(2)}`" :stroke-dashoffset="s.offset.toFixed(2)" />
+      <circle v-for="s in slices" :key="s.name" cx="90" cy="90" :r="R" :stroke="s.color" :stroke-dasharray="`${s.length.toFixed(2)} ${(C - s.length).toFixed(2)}`" :stroke-dashoffset="s.offset.toFixed(2)" style="cursor:pointer" :opacity="selectedName && selectedName !== s.name ? 0.4 : 1" @click="$emit('select', s.name)"><title>{{ s.name }}</title></circle>
     </svg>
     <div class="donut-center"><strong>{{ centerValue }}</strong><span>{{ centerLabel }}</span></div>
   </div>
