@@ -67,11 +67,13 @@ try {
   assert(!(await text('.live-traffic-panel')).includes('未记录命中规则'), 'connections without a rule expression show default-routing semantics instead of an unknown-rule placeholder');
   assert((await evaluate(`getComputedStyle(document.querySelector('.traffic-list')).overflowY`)) === 'auto', 'live traffic details scroll inside their fixed-height card');
   assert(await visible('.traffic-chart'), 'large real traffic history chart is visible');
+  assert(await visible('.composition-strip .donut') && (await text('.composition-strip')).includes('累计构成') && (await text('.composition-strip')).includes('Proxy'), 'cumulative composition donut and per-exit shares are immediately visible');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-tabs, .breakdown-head')).length`).catch(() => 0);
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按规则')).click()`);
   assert((await text('.traffic-list')).includes('2 条活跃连接') || (await text('.traffic-list')).includes('条活跃连接'), 'traffic can be aggregated by matched rule');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按连接')).click()`);
-  await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按出口累计')).click()`);
+  await evaluate(`document.querySelector('.composition-strip').click()`);
+  assert(await evaluate(`document.querySelectorAll('.breakdown-head .segmented button')[2].classList.contains('active')`), 'clicking composition donut switches to the per-exit cumulative tab');
   await until('destination ledger rendered', async () => (await text('.exit-ledger')).includes('Proxy') && (await text('.exit-ledger')).includes('直连'));
   assert(!(await text('.exit-ledger')).includes('HK 01'), 'destination ledger excludes duplicate per-node accounting rows');
   assert(!(await evaluate(`!!document.querySelector('.destination-full')`)), 'standalone duplicate destination card is removed after merging into tabs');

@@ -5,6 +5,7 @@ import { apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
 import TrafficChart from '../components/TrafficChart.vue'
+import DonutChart from '../components/DonutChart.vue'
 
 const store = useAppStore()
 const runtime = ref<any>(null)
@@ -262,6 +263,7 @@ const sortedExits = computed(() => {
   })
 })
 function exitPercent(item: { value: number }) { return outboundTotal.value > 0 ? item.value / outboundTotal.value * 100 : 0 }
+const compositionItems = computed(() => outboundDisplay.value.slice(0, 8).map(item => ({ key: item.key, name: item.name, value: item.value, color: item.color })))
 
 let timers: ReturnType<typeof setInterval>[] = []
 onMounted(() => {
@@ -291,6 +293,17 @@ watch(() => store.refreshTick, () => void loadAll())
       <TrafficChart :samples="historySamples" compact />
 
       <section class="live-breakdown">
+        <div v-if="outboundDisplay.length" class="composition-strip" role="button" tabindex="0" title="点击查看按出口累计明细" @click="trafficTab = 'exits'" @keydown.enter="trafficTab = 'exits'">
+          <div class="composition-donut"><DonutChart :items="compositionItems" :center-value="formatBytes(outboundTotal)" center-label="累计流量" /></div>
+          <div class="composition-copy">
+            <div class="composition-title"><strong>累计构成</strong><span>点击圆环或色块查看出口明细</span></div>
+            <div class="composition-legend">
+              <div v-for="item in compositionItems" :key="item.key" class="composition-chip" :style="{ '--chip-color': item.color }">
+                <i></i><span class="chip-name">{{ item.name }}</span><b>{{ exitPercent(item).toFixed(1) }}%</b><small>{{ formatBytes(item.value) }}</small>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="breakdown-head">
           <div><h3>流量明细</h3><p>{{ trafficTab === 'exits' ? '按策略组或内置出口查看运行累计流量' : '看清当前速率来自哪条连接、命中哪条规则' }}</p></div>
           <div class="segmented"><button type="button" :class="{ active: trafficTab === 'connections' }" @click="trafficTab = 'connections'">按连接</button><button type="button" :class="{ active: trafficTab === 'rules' }" @click="trafficTab = 'rules'">按规则</button><button type="button" :class="{ active: trafficTab === 'exits' }" @click="trafficTab = 'exits'">按出口累计</button></div>
@@ -318,7 +331,6 @@ watch(() => store.refreshTick, () => void loadAll())
             <span class="exit-ledger-total">{{ sortedExits.length }} 个出口 · 累计 {{ formatBytes(outboundTotal) }}</span>
             <div class="destination-tools"><label class="exit-search"><Search :size="14" /><input v-model="exitSearch" placeholder="搜索出口"></label><select v-model="exitSort" aria-label="出口排序"><option value="bytes">按流量</option><option value="name">按名称</option><option value="recent">按近期新增</option></select><button class="btn" type="button" @click="exitsExpanded = !exitsExpanded">{{ exitsExpanded ? '收起列表' : '展开全部' }}</button></div>
           </div>
-          <div v-if="outboundDisplay.length" class="share-strip" aria-label="流量占比"><i v-for="item in outboundDisplay" :key="item.key" :style="{ width: Math.max(.25, exitPercent(item)) + '%', background: item.color }"></i></div>
           <div v-if="sortedExits.length" class="exit-list">
             <article v-for="item in sortedExits" :key="item.key" class="exit-row">
               <div class="exit-name"><i :style="{ background: item.color }"></i><div><strong>{{ item.name }}</strong><small>{{ item.kind === 'builtin' ? '内置出口' : item.kind === 'group' ? '策略组' : '其他出口' }} · {{ item.active }} 条活跃连接</small></div></div>

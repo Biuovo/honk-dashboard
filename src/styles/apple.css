@@ -361,6 +361,30 @@ html[data-palette] .chart-legend-inline span { display:inline-flex; align-items:
 html[data-palette] .chart-legend-inline i { width:8px; height:8px; border-radius:50%; display:inline-block; }
 html[data-palette] .chart-legend-inline i.down { background:var(--accent); }
 html[data-palette] .chart-legend-inline i.up { background:var(--up); }
+
+/* Cumulative composition donut in traffic detail card */
+html[data-palette] .composition-strip { display:flex; align-items:center; gap:24px; margin-bottom:18px; padding:15px 18px; border-radius:18px; background:var(--surface-2); cursor:pointer; transition:background .16s ease; outline:none; }
+html[data-palette] .composition-strip:hover, html[data-palette] .composition-strip:focus-visible { background:color-mix(in srgb,var(--accent-soft) 65%,var(--surface-2)); }
+html[data-palette] .composition-donut { flex:0 0 auto; }
+html[data-palette] .composition-strip .donut { width:124px; height:124px; }
+html[data-palette] .composition-strip .donut circle { stroke-width:15; }
+html[data-palette] .composition-strip .donut-center strong { font-size:16px; letter-spacing:-.4px; }
+html[data-palette] .composition-strip .donut-center span { font-size:10px; }
+html[data-palette] .composition-copy { flex:1; min-width:0; }
+html[data-palette] .composition-title { display:flex; align-items:baseline; gap:10px; margin-bottom:10px; }
+html[data-palette] .composition-title strong { font-size:14px; }
+html[data-palette] .composition-title span { color:var(--faint); font-size:10px; }
+html[data-palette] .composition-legend { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; }
+html[data-palette] .composition-chip { display:flex; align-items:center; gap:7px; min-width:0; padding:7px 10px; border-radius:10px; background:var(--surface); font-size:12px; }
+html[data-palette] .composition-chip i { width:8px; height:8px; border-radius:50%; background:var(--chip-color); flex:none; }
+html[data-palette] .composition-chip .chip-name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html[data-palette] .composition-chip b { margin-left:auto; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+html[data-palette] .composition-chip small { color:var(--muted); font-size:10px; min-width:58px; text-align:right; white-space:nowrap; }
+@media(max-width:760px) {
+  html[data-palette] .composition-strip { align-items:flex-start; flex-direction:column; gap:12px; }
+  html[data-palette] .composition-copy, html[data-palette] .composition-legend { width:100%; }
+  html[data-palette] .composition-legend { grid-template-columns:1fr; }
+}
 @media(max-width:760px) {
   html[data-palette] .compact-traffic-panel { padding:18px 16px; }
   html[data-palette] .live-traffic-compact-head { align-items:flex-start; flex-direction:column; gap:12px; }
