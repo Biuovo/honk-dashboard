@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 const props = defineProps<{ items: { name: string; value: number; color: string }[]; centerValue: string; centerLabel: string; selectedName?: string }>()
-defineEmits<{ select: [name: string] }>()
+defineEmits<{ select: [name: string]; clear: [] }>()
 const R = 68, C = 2 * Math.PI * R
 const total = computed(() => props.items.reduce((sum, item) => sum + item.value, 0))
 const slices = computed(() => {
@@ -39,11 +39,16 @@ const slices = computed(() => {
         <circle class="donut-arc" cx="90" cy="90" :r="R" :stroke="s.color" :stroke-dasharray="`${s.length.toFixed(2)} ${(C - s.length).toFixed(2)}`" :stroke-dashoffset="s.offset.toFixed(2)" :opacity="selectedName && selectedName !== s.name ? 0.38 : 1" />
       </g>
     </svg>
-    <div class="donut-center"><strong>{{ centerValue }}</strong><span>{{ centerLabel }}</span></div>
+    <div class="donut-center" :class="{ clearable: !!selectedName }" :title="selectedName ? '点击取消筛选，显示全部出口' : undefined" @click="$emit('clear')">
+      <strong>{{ centerValue }}</strong><span>{{ centerLabel }}</span><small v-if="selectedName" class="donut-clear-hint">取消筛选</small>
+    </div>
   </div>
 </template>
 <style scoped>
 circle { stroke-linecap: butt; transition: stroke-dasharray .35s ease; }
 .donut-hit { fill: none; stroke: transparent; stroke-width: 30; pointer-events: stroke; }
 .donut-arc { pointer-events: none; }
+.donut-center.clearable { cursor: pointer; border-radius: 50%; }
+.donut-clear-hint { display:block; margin-top:3px; color:var(--accent); font-size:10px; font-weight:600; line-height:1; }
+.donut-center.clearable:hover .donut-clear-hint { text-decoration:underline; }
 </style>

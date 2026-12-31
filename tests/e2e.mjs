@@ -79,9 +79,13 @@ try {
   await until('composition chip filters to that exit detail', async () => (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1 && (await text('.exit-ledger'))?.includes('Proxy') && (await text('.exit-filter-pill'))?.includes('Proxy'), 8000);
   await evaluate(`window.scrollTo(0, 0)`); await sleep(150); await screenshot('02d-overview-exit-linked.png');
   await evaluate(`document.querySelector('.exit-filter-pill button').click()`);
-  assert((await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 'clearing the exit filter pill restores all exits');
+  await until('exit filter clear restores all exit rows', async () => (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 8000);
+  await until('composition chips available after clear', async () => (await evaluate(`document.querySelectorAll('.composition-chip').length`)) >= 2, 8000);
   await evaluate(`document.querySelectorAll('.composition-chip')[1].click()`);
-  assert((await text('.exit-filter-pill'))?.includes('直连') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1, 'clicking another composition chip links to that exit');
+  await until('second chip filter applied', async () => (await text('.exit-filter-pill'))?.includes('直连') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) === 1, 8000);
+  await until('donut center clearable', async () => !!(await evaluate(`document.querySelector('.donut-center.clearable')`)), 5000);
+  await evaluate(`document.querySelector('.donut-center').click()`);
+  await until('donut center click clears filter', async () => !(await evaluate(`!!document.querySelector('.exit-filter-pill')`)) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 8000);
   await evaluate(`document.querySelector('.composition-title .link-btn').click()`);
   assert(await evaluate(`!document.querySelector('.exit-filter-pill')`) && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 3, 'view-all link clears selection and shows the full ledger');
   await until('destination ledger rendered', async () => (await text('.exit-ledger')).includes('Proxy') && (await text('.exit-ledger')).includes('直连'));

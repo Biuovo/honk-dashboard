@@ -262,9 +262,12 @@ function selectExit(name: string) {
   exitSearch.value = ''
   trafficTab.value = 'exits'
 }
-function showAllExits() {
+function clearExitFilter() {
   selectedExitKey.value = ''
   exitSearch.value = ''
+}
+function showAllExits() {
+  clearExitFilter()
   trafficTab.value = 'exits'
 }
 const sortedExits = computed(() => {
@@ -321,7 +324,7 @@ watch(() => store.refreshTick, () => void loadAll())
     <section class="panel live-traffic-panel detail-only-panel">
       <section class="live-breakdown">
         <div v-if="outboundDisplay.length" class="composition-strip" :class="{ filtered: !!selectedExitFilter }">
-          <div class="composition-donut"><DonutChart :items="compositionItems" :selected-name="selectedExitFilter?.name" :center-value="formatBytes(outboundTotal)" center-label="累计流量" @select="selectExit" /></div>
+          <div class="composition-donut"><DonutChart :items="compositionItems" :selected-name="selectedExitFilter?.name" :center-value="formatBytes(outboundTotal)" center-label="累计流量" @select="selectExit" @clear="clearExitFilter" /></div>
           <div class="composition-copy">
             <div class="composition-title"><strong>累计构成</strong><span>点击色块查看对应明细</span><button type="button" class="link-btn" @click="showAllExits">查看全部</button></div>
             <div class="composition-legend">
