@@ -99,6 +99,8 @@ try {
   assert((await evaluate(`document.querySelectorAll('.proxy-group-card')[0].querySelectorAll('.proxy-node').length`)) === 3, 'expanded group renders all three real node choices');
   assert((await text('.group-v2:nth-child(1) .group-current-line')).includes('HK 01') && (await text('.group-v2:nth-child(2) .group-current-line')).includes('SG 01'), 'group headers show their current exits');
   assert((await evaluate(`document.querySelectorAll('.proxy-node.selected').length`)) >= 1, 'selected node is visibly highlighted');
+  const compactProxy = await evaluate(`(() => { const head = document.querySelector('.proxy-group-head').getBoundingClientRect().height; const node = document.querySelector('.proxy-node').getBoundingClientRect().height; return { head: Math.round(head), node: Math.round(node) } })()`);
+  assert(compactProxy.head <= 76 && compactProxy.node <= 82, `proxy groups and nodes stay compact (${JSON.stringify(compactProxy)})`);
   await until('group icons and flags loaded', async () => (await evaluate(`document.querySelectorAll('.group-glyph img').length`)) === 1 && (await evaluate(`document.querySelectorAll('.proxy-node .node-flag img').length`)) === 3);
   await screenshot('03-proxies-light.png');
   await evaluate(`document.querySelectorAll('.group-expand')[0].click()`);

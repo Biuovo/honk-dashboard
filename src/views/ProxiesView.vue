@@ -272,12 +272,10 @@ watch(() => store.refreshTick, () => void loadAll())
             <div class="group-actions"><button class="btn probe-btn" type="button" :disabled="probing.has(group.id) || !probeSetup()" @click="probeGroup(group)"><Zap :size="14" />{{ probing.has(group.id) ? '测速中' : '测速' }}</button><button class="expand-button group-expand" type="button" :aria-expanded="expandedGroupId === group.id" @click="toggleGroup(group)"><ChevronDown :size="16" /></button></div>
           </header>
           <div v-if="expandedGroupId !== group.id" class="node-dots"><i v-for="row in rowsFor(group)" :key="row.member.id" :class="latencyClass(row.info)"></i><span>点击展开选择节点</span></div>
-          <div v-else class="node-grid member-row">
+          <div v-else class="node-grid member-row compact-node-grid">
             <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="proxy-node member-card" :class="{ selected: row.selected }" :disabled="busy.has(group.id) || !canSelect(group)" @click="selectMember(group, row)">
-              <span v-if="row.selected" class="node-selected"><Check :size="12" /></span>
-              <div class="node-name"><span class="node-flag"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else :is="protocolIcon(protocolOf(row.member))" :size="18" /></span><strong class="member-label">{{ row.member.name }}</strong></div>
-              <div class="node-meta"><span>{{ protocolOf(row.member) }}</span><span>{{ regionForMember(row.member)?.label || '节点' }}</span></div>
-              <div class="node-foot"><span class="node-health" :class="latencyClass(row.info)"><i></i>{{ row.selected ? '当前出口' : row.info?.state === 'healthy' ? '健康' : '未测' }}</span><span class="node-lat" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span></div>
+              <div class="compact-node-top"><span class="node-flag"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else :is="protocolIcon(protocolOf(row.member))" :size="14" /></span><strong class="member-label">{{ row.member.name }}</strong><span class="node-lat" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span></div>
+              <div class="compact-node-sub"><span>{{ protocolOf(row.member) }}</span><i>·</i><span>{{ regionForMember(row.member)?.label || '节点' }}</span><em v-if="row.selected" class="active-tag">当前</em><em v-else-if="row.info?.state !== 'healthy'" class="idle-tag">未测</em></div>
             </button>
           </div>
           <footer v-if="probing.has(group.id) || lastProbeAt.get(group.id)" class="proxy-group-foot"><span v-if="probing.has(group.id)">正在测量全部成员延迟…</span><small v-if="lastProbeAt.get(group.id)">上次测速 {{ formatClock(lastProbeAt.get(group.id)) }}</small></footer>
