@@ -287,7 +287,7 @@ watch(() => store.refreshTick, () => void loadAll())
       <div class="live-traffic-head"><div><h2>实时流量</h2><p>当前网络吞吐与最近 5 分钟趋势</p></div><span class="quiet-badge">最近 5 分钟</span></div>
       <div class="chart-metrics">
         <div class="chart-metric"><span class="metric-icon"><ArrowDown :size="17" /></span><div><small>下载</small><strong class="value-blue">{{ formatRate(rates.down) }}</strong></div></div>
-        <div class="chart-metric"><span class="metric-icon cyan"><ArrowUp :size="17" /></span><div><small>上传</small><strong class="value-cyan">{{ formatRate(rates.up) }}</strong></div></div>
+        <div class="chart-metric up-metric"><span class="metric-icon cyan"><ArrowUp :size="17" /></span><div><small>上传</small><strong class="value-cyan">{{ formatRate(rates.up) }}</strong></div></div>
       </div>
       <TrafficChart :samples="historySamples" />
 
@@ -327,6 +327,5 @@ watch(() => store.refreshTick, () => void loadAll())
       <div v-else class="empty compact"><Network :size="22" /><strong>{{ exitSearch ? '没有匹配的出口' : '还没有可显示的累计流量' }}</strong></div>
       <div class="destination-foot"><span>出口较多时在卡片内部滚动；点击“展开全部”也可完整显示。</span><span>显示 {{ sortedExits.length }} / {{ outboundDisplay.length }}</span></div>
     </section>
-    <div class="overview-stamp"><span class="dot good"></span>最后更新 {{ updatedAt ? formatClock(updatedAt) : '—' }} · 隐藏标签页时暂停轮询</div>
   </div>
 </template>
