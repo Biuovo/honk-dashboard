@@ -216,7 +216,7 @@ const liveUpLast = computed(() => lastHistory.value ? numOrNull(lastHistory.valu
 
 const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i % colors.length]])))
 
-const trafficTab = ref<'connections' | 'rules'>('connections')
+const trafficTab = ref<'connections' | 'rules' | 'exits'>('connections')
 const exitSearch = ref('')
 const exitSort = ref<'bytes' | 'name' | 'recent'>('bytes')
 const exitsExpanded = ref(false)
@@ -292,7 +292,10 @@ watch(() => store.refreshTick, () => void loadAll())
       <TrafficChart :samples="historySamples" />
 
       <section class="live-breakdown">
-        <div class="breakdown-head"><div><h3>实时流量明细</h3><p>看清当前速率来自哪条连接、命中哪条规则</p></div><div class="segmented"><button type="button" :class="{ active: trafficTab === 'connections' }" @click="trafficTab = 'connections'">按连接</button><button type="button" :class="{ active: trafficTab === 'rules' }" @click="trafficTab = 'rules'">按规则</button></div></div>
+        <div class="breakdown-head">
+          <div><h3>流量明细</h3><p>{{ trafficTab === 'exits' ? '按策略组或内置出口查看运行累计流量' : '看清当前速率来自哪条连接、命中哪条规则' }}</p></div>
+          <div class="segmented"><button type="button" :class="{ active: trafficTab === 'connections' }" @click="trafficTab = 'connections'">按连接</button><button type="button" :class="{ active: trafficTab === 'rules' }" @click="trafficTab = 'rules'">按规则</button><button type="button" :class="{ active: trafficTab === 'exits' }" @click="trafficTab = 'exits'">按出口累计</button></div>
+        </div>
         <div v-if="trafficTab === 'connections'" class="traffic-list">
           <div v-for="row in liveConnections" :key="row.id" class="traffic-row">
             <div class="traffic-target"><strong>{{ row.target }}</strong><small>{{ row.source }} · {{ row.protocol }}</small></div>
@@ -302,7 +305,7 @@ watch(() => store.refreshTick, () => void loadAll())
           </div>
           <div v-if="!liveConnections.length" class="empty compact"><Network :size="22" /><strong>当前没有活跃连接</strong></div>
         </div>
-        <div v-else class="traffic-list">
+        <div v-else-if="trafficTab === 'rules'" class="traffic-list">
           <div v-for="row in trafficRules" :key="row.key" class="traffic-row">
             <div class="traffic-target"><strong>{{ row.exit }}</strong><small>{{ row.count }} 条活跃连接</small></div>
             <div><span class="rule-chip">{{ row.rule }}</span></div>
@@ -311,21 +314,23 @@ watch(() => store.refreshTick, () => void loadAll())
           </div>
           <div v-if="!trafficRules.length" class="empty compact"><ListFilter :size="22" /><strong>暂无可汇总的规则流量</strong></div>
         </div>
+        <div v-else class="exit-ledger" :class="{ 'show-all': exitsExpanded }">
+          <div class="exit-ledger-bar">
+            <span class="exit-ledger-total">{{ sortedExits.length }} 个出口 · 累计 {{ formatBytes(outboundTotal) }}</span>
+            <div class="destination-tools"><label class="exit-search"><Search :size="14" /><input v-model="exitSearch" placeholder="搜索出口"></label><select v-model="exitSort" aria-label="出口排序"><option value="bytes">按流量</option><option value="name">按名称</option><option value="recent">按近期新增</option></select><button class="btn" type="button" @click="exitsExpanded = !exitsExpanded">{{ exitsExpanded ? '收起列表' : '展开全部' }}</button></div>
+          </div>
+          <div v-if="outboundDisplay.length" class="share-strip" aria-label="流量占比"><i v-for="item in outboundDisplay" :key="item.key" :style="{ width: Math.max(.25, exitPercent(item)) + '%', background: item.color }"></i></div>
+          <div v-if="sortedExits.length" class="exit-list">
+            <article v-for="item in sortedExits" :key="item.key" class="exit-row">
+              <div class="exit-name"><i :style="{ background: item.color }"></i><div><strong>{{ item.name }}</strong><small>{{ item.kind === 'builtin' ? '内置出口' : item.kind === 'group' ? '策略组' : '其他出口' }} · {{ item.active }} 条活跃连接</small></div></div>
+              <div class="exit-value"><strong>{{ formatBytes(item.value) }}</strong><small>{{ exitPercent(item).toFixed(1) }}%</small></div>
+              <div class="exit-share"><span><i :style="{ width: Math.max(.3, exitPercent(item)) + '%', background: item.color }"></i></span><em v-if="item.recent === null">采样中…</em><em v-else-if="item.recent === undefined">无法归因</em><em v-else-if="item.recent > 0">+{{ formatBytes(item.recent) }} / 5 秒</em><em v-else class="idle">近 5 秒无新增</em></div>
+            </article>
+          </div>
+          <div v-else class="empty compact"><Network :size="22" /><strong>{{ exitSearch ? '没有匹配的出口' : '还没有可显示的累计流量' }}</strong></div>
+          <div class="destination-foot"><span>出口较多时在列表内部滚动；点击“展开全部”也可完整显示。</span><span>显示 {{ sortedExits.length }} / {{ outboundDisplay.length }}</span></div>
+        </div>
       </section>
-    </section>
-
-    <section class="panel destination-full" :class="{ 'show-all': exitsExpanded }">
-      <div class="destination-head"><div><h2>流量去向</h2><p>{{ sortedExits.length }} 个出口 · 累计 {{ formatBytes(outboundTotal) }} · 所有条目都可查看</p></div><div class="destination-tools"><label class="exit-search"><Search :size="14" /><input v-model="exitSearch" placeholder="搜索出口"></label><select v-model="exitSort" aria-label="出口排序"><option value="bytes">按流量</option><option value="name">按名称</option><option value="recent">按近期新增</option></select><button class="btn" type="button" @click="exitsExpanded = !exitsExpanded">{{ exitsExpanded ? '收起列表' : '展开全部' }}</button></div></div>
-      <div v-if="outboundDisplay.length" class="share-strip" aria-label="流量占比"><i v-for="item in outboundDisplay" :key="item.key" :style="{ width: Math.max(.25, exitPercent(item)) + '%', background: item.color }"></i></div>
-      <div v-if="sortedExits.length" class="exit-list">
-        <article v-for="item in sortedExits" :key="item.key" class="exit-row">
-          <div class="exit-name"><i :style="{ background: item.color }"></i><div><strong>{{ item.name }}</strong><small>{{ item.kind === 'builtin' ? '内置出口' : item.kind === 'group' ? '策略组' : '其他出口' }} · {{ item.active }} 条活跃连接</small></div></div>
-          <div class="exit-value"><strong>{{ formatBytes(item.value) }}</strong><small>{{ exitPercent(item).toFixed(1) }}%</small></div>
-          <div class="exit-share"><span><i :style="{ width: Math.max(.3, exitPercent(item)) + '%', background: item.color }"></i></span><em v-if="item.recent === null">采样中…</em><em v-else-if="item.recent === undefined">无法归因</em><em v-else-if="item.recent > 0">+{{ formatBytes(item.recent) }} / 5 秒</em><em v-else class="idle">近 5 秒无新增</em></div>
-        </article>
-      </div>
-      <div v-else class="empty compact"><Network :size="22" /><strong>{{ exitSearch ? '没有匹配的出口' : '还没有可显示的累计流量' }}</strong></div>
-      <div class="destination-foot"><span>出口较多时在卡片内部滚动；点击“展开全部”也可完整显示。</span><span>显示 {{ sortedExits.length }} / {{ outboundDisplay.length }}</span></div>
     </section>
   </div>
 </template>
