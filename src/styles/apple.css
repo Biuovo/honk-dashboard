@@ -291,3 +291,38 @@ html[data-palette] .protocol-badge, html[data-palette] .node-groups span { paddi
   html[data-palette] .node-grid { grid-template-columns:1fr; padding:15px; }
   html[data-palette] .nodes-v2-grid { grid-template-columns:1fr; }
 }
+
+/* Feedback refinements: clickable status, wider rate spacing and compact proxy cards. */
+html[data-palette] .status-item.status-link { color:inherit; cursor:pointer; border-radius:12px; transition:background .16s,color .16s; }
+html[data-palette] .status-item.status-link:hover { background:var(--accent-soft); color:var(--accent); text-decoration:none; }
+html[data-palette] .chart-metrics { gap:100px; }
+html[data-palette] .chart-metric { min-width:160px; }
+html[data-palette] .chart-metric + .chart-metric { padding-left:40px; border-left:1px solid var(--line); }
+html[data-palette] .traffic-list { max-height:326px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line-strong) transparent; }
+html[data-palette] .proxy-summary { margin-bottom:16px; }
+html[data-palette] .proxy-toolbar { margin-bottom:14px; }
+html[data-palette] .proxy-group-card::before { display:none !important; }
+html[data-palette] .proxy-group-head { gap:12px; padding:14px 18px; }
+html[data-palette] .group-logo { width:38px; height:38px; border-radius:11px; font-size:16px; }
+html[data-palette] .group-logo svg { width:19px; height:19px; display:block; }
+html[data-palette] .group-title h2 { font-size:16px; }
+html[data-palette] .group-title p { font-size:10px; }
+html[data-palette] .group-current { padding:6px 9px; }
+html[data-palette] .group-actions .btn, html[data-palette] .expand-button { height:32px; }
+html[data-palette] .expand-button { width:32px; }
+html[data-palette] .node-dots { padding:0 18px 14px 68px; }
+html[data-palette] .node-grid { gap:10px; padding:14px 16px 16px; }
+html[data-palette] .proxy-node { padding:12px 13px; border-radius:14px; }
+html[data-palette] .proxy-node .node-name strong { font-size:13px; }
+html[data-palette] .proxy-node .node-meta { gap:5px; margin-top:9px; font-size:9px; }
+html[data-palette] .proxy-node .node-foot { margin-top:10px; }
+html[data-palette] .proxy-node .node-lat { font-size:14px; }
+@media(max-width:760px) {
+  html[data-palette] .chart-metrics { gap:20px; }
+  html[data-palette] .chart-metric { min-width:0; }
+  html[data-palette] .chart-metric + .chart-metric { padding-left:0; border-left:0; }
+  html[data-palette] .traffic-list { max-height:340px; }
+  html[data-palette] .proxy-group-head { padding:15px; gap:10px; }
+  html[data-palette] .group-current { margin-left:48px; }
+  html[data-palette] .node-grid { padding:12px; }
+}

@@ -63,6 +63,8 @@ try {
   assert((await evaluate(`document.querySelectorAll('.status-item').length`)) === 4, 'system status is compressed into one four-item summary row');
   assert((await evaluate(`getComputedStyle(document.querySelector('.rail-nav')).flexDirection`)) === 'column', 'desktop keeps the preferred left navigation');
   assert((await text('.live-traffic-panel')).includes('www.google.com') && (await text('.live-traffic-panel')).includes('dport(443)') && (await text('.live-traffic-panel')).includes('HK 01'), 'live traffic identifies target, matched rule and final exit');
+  assert(!(await text('.live-traffic-panel')).includes('未记录命中规则'), 'connections without a rule expression show default-routing semantics instead of an unknown-rule placeholder');
+  assert((await evaluate(`getComputedStyle(document.querySelector('.traffic-list')).overflowY`)) === 'auto', 'live traffic details scroll inside their fixed-height card');
   assert(await visible('.traffic-chart'), 'large real traffic history chart is visible');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-tabs, .breakdown-head')).length`).catch(() => 0);
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按规则')).click()`);
@@ -78,6 +80,9 @@ try {
   await evaluate(`document.querySelector('.destination-tools .btn').click()`);
   await screenshot('01-overview-light.png');
   await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(250); await screenshot('02-overview-bottom-light.png'); await evaluate(`window.scrollTo(0, 0)`);
+  await evaluate(`document.querySelector('.status-link').click()`);
+  await until('active connection summary links to connections page', async () => (await evaluate(`location.hash`)) === '#/connections' && (await evaluate(`document.querySelectorAll('.conn-table tbody tr').length`)) >= 3);
+  await evaluate(`document.querySelector('.rail-item[data-nav="overview"]').click()`); await until('overview restored', () => visible('.live-traffic-panel'));
 
   await evaluate(`document.querySelector('.rail-item[data-nav="proxies"]').click()`);
   await until('proxy groups rendered', async () => (await evaluate(`document.querySelectorAll('.proxy-rule-list .group-v2').length`)) === 2);

@@ -65,8 +65,11 @@ function monogram(name: string) { return String(name || '?').replace(/[^a-zA-Z0-
 function protocolOf(member: any) { if (member.kind === 'group') return 'GROUP'; return String(nodeMap.value.get(member.id)?.protocol || (member.kind === 'builtin' ? member.kind : 'node')).toUpperCase() }
 function protocolIcon(protocol: string) { const p = String(protocol || '').toLowerCase(); if (p === 'trojan') return ShieldCheck; if (['hysteria2', 'tuic', 'hysteria'].includes(p)) return Zap; if (['vless', 'vmess'].includes(p)) return Activity; if (['ss', 'shadowsocks', 'ss2022'].includes(p)) return Server; if (p === 'group') return Layers3; return Network }
 function protocolTone(protocol: string) { const p = String(protocol || '').toLowerCase(); if (p === 'trojan') return 'iris'; if (['hysteria2', 'tuic', 'hysteria'].includes(p)) return 'gold'; if (['vless', 'vmess'].includes(p)) return 'pine'; if (['ss', 'shadowsocks', 'ss2022'].includes(p)) return 'rose'; if (p === 'group') return 'foam'; return 'neutral' }
-function groupRawIcon(group: any) { return typeof group?.icon === 'string' ? group.icon.trim() : '' }
-function groupHasConfiguredIcon(group: any) { const raw = groupRawIcon(group); return /^(https?:\/\/|data:[^,]+,)/i.test(raw) }
+function groupRawIcon(group: any) {
+  const raw = group?.icon ?? group?.policy?.icon ?? group?.metadata?.icon ?? group?.meta?.icon
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+function groupHasConfiguredIcon(group: any) { const raw = groupRawIcon(group); return /^(https?:\/\/|data:[^,]+,|\.?\/)/i.test(raw) }
 function groupIconText(group: any) { const raw = groupRawIcon(group); return raw && !groupHasConfiguredIcon(group) ? Array.from(raw).slice(0, 2).join('') : '' }
 function groupIconTitle(group: any) {
   const raw = groupRawIcon(group); if (!raw) return '未配置组图标 · 策略默认图标'

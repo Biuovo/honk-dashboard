@@ -220,6 +220,16 @@ const trafficTab = ref<'connections' | 'rules'>('connections')
 const exitSearch = ref('')
 const exitSort = ref<'bytes' | 'name' | 'recent'>('bytes')
 const exitsExpanded = ref(false)
+function connectionRuleText(row: any) {
+  const expression = typeof row.rule_expression === 'string' ? row.rule_expression.trim() : ''
+  if (expression) return expression
+  const outbound = row.outbound || ''
+  if (row.rule_id) return `规则 #${row.rule_id}${outbound ? ` → ${outbound}` : ''}`
+  const source = row.rule_source === 'kernel' ? '内核默认路由' : row.rule_source === 'userspace' ? '用户态默认路由' : '默认路由'
+  if (outbound === 'direct') return `${source} · 直连`
+  if (outbound === 'block' || outbound === 'reject') return `${source} · 拦截`
+  return `${source}${outbound ? ` → ${outbound}` : ''}`
+}
 const liveConnections = computed(() => connections.value.map((row: any, index: number) => {
   const chain = Array.isArray(row.chain) ? row.chain : []
   const last = chain[chain.length - 1]
@@ -228,7 +238,7 @@ const liveConnections = computed(() => connections.value.map((row: any, index: n
     target: row.domain || row.dst || '未知目标',
     source: `${row.pname ? row.pname + ' · ' : ''}${row.src || '未知来源'}`,
     protocol: row._protocol || 'TCP',
-    rule: row.rule_expression || '未记录命中规则',
+    rule: connectionRuleText(row),
     exit: (last && entityNames.value[last]) || row.outbound || '未知出口',
     down: num(row.download_bytes_per_second),
     up: num(row.upload_bytes_per_second),
@@ -267,7 +277,7 @@ watch(() => store.refreshTick, () => void loadAll())
     <section class="status-strip panel" aria-label="系统状态摘要">
       <div class="status-item"><span class="status-item-icon blue"><Clock3 :size="17" /></span><div><small>运行时间</small><strong>{{ uptime }}</strong></div><em>v{{ store.engineVersion || '—' }}</em></div>
       <div class="status-item"><span class="status-item-icon purple"><MemoryStick :size="17" /></span><div><small>Honk 内存</small><strong>{{ formatBytes(rss) }}</strong></div><em v-if="hasCgroupLimit">{{ cgroupUsage.toFixed(0) }}%</em></div>
-      <div class="status-item"><span class="status-item-icon orange"><Waypoints :size="17" /></span><div><small>活跃连接</small><strong>{{ totalConnections }} 条会话</strong></div><em>{{ counts.tcp ?? 0 }} TCP · {{ counts.udp ?? 0 }} UDP</em></div>
+      <RouterLink to="/connections" class="status-item status-link" title="查看全部活跃连接"><span class="status-item-icon orange"><Waypoints :size="17" /></span><div><small>活跃连接</small><strong>{{ totalConnections }} 条会话</strong></div><em>{{ counts.tcp ?? 0 }} TCP · {{ counts.udp ?? 0 }} UDP</em></RouterLink>
       <div class="status-item"><span class="status-item-icon green"><ShieldCheck :size="17" /></span><div><small>节点健康</small><strong>{{ healthCounts.good }} / {{ healthNodes.length }} 正常</strong></div><em class="ok">{{ lifecycle.label }}</em></div>
     </section>
 
