@@ -283,13 +283,15 @@ watch(() => store.refreshTick, () => void loadAll())
 
     <div v-if="errors.includes('runtime')" class="banner error overview-error"><RefreshCw :size="14" />暂时无法读取运行状态，下面显示的是上一次成功的数据。</div>
 
-    <section class="panel live-traffic-panel">
-      <div class="live-traffic-head"><div><h2>实时流量</h2><p>当前网络吞吐与最近 5 分钟趋势</p></div><span class="quiet-badge">最近 5 分钟</span></div>
-      <div class="chart-metrics">
-        <div class="chart-metric"><span class="metric-icon"><ArrowDown :size="17" /></span><div><small>下载</small><strong class="value-blue">{{ formatRate(rates.down) }}</strong></div></div>
-        <div class="chart-metric up-metric"><span class="metric-icon cyan"><ArrowUp :size="17" /></span><div><small>上传</small><strong class="value-cyan">{{ formatRate(rates.up) }}</strong></div></div>
+    <section class="panel live-traffic-panel compact-traffic-panel">
+      <div class="live-traffic-compact-head">
+        <div><h2>实时流量</h2><span class="live-traffic-sub">最近 5 分钟趋势</span></div>
+        <div class="live-rates">
+          <div class="live-rate down"><span class="live-rate-icon"><ArrowDown :size="15" /></span><div><small>下载</small><strong class="value-blue">{{ formatRate(rates.down) }}</strong></div></div>
+          <div class="live-rate up"><span class="live-rate-icon"><ArrowUp :size="15" /></span><div><small>上传</small><strong class="value-cyan">{{ formatRate(rates.up) }}</strong></div></div>
+        </div>
       </div>
-      <TrafficChart :samples="historySamples" />
+      <TrafficChart :samples="historySamples" compact />
 
       <section class="live-breakdown">
         <div class="breakdown-head">

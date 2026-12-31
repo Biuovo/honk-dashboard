@@ -337,3 +337,28 @@ html[data-palette] .exit-ledger.show-all .exit-list { max-height:none; overflow:
   html[data-palette] .exit-ledger .destination-tools { width:100%; flex-wrap:wrap; }
   html[data-palette] .exit-ledger .exit-search { flex:1; width:auto; }
 }
+
+/* Compact traffic summary + dominant detail list */
+html[data-palette] .compact-traffic-panel { padding:20px 24px 20px; }
+html[data-palette] .live-traffic-compact-head { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:10px; }
+html[data-palette] .live-traffic-compact-head h2 { margin:0; font-size:20px; letter-spacing:-.3px; display:inline-block; }
+html[data-palette] .live-traffic-sub { margin-left:12px; color:var(--faint); font-size:11px; }
+html[data-palette] .live-rates { display:flex; align-items:center; gap:38px; }
+html[data-palette] .live-rate { display:flex; align-items:center; gap:9px; }
+html[data-palette] .live-rate-icon { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent); }
+html[data-palette] .live-rate.up .live-rate-icon { background:color-mix(in srgb,var(--up) 12%,transparent); color:var(--up); }
+html[data-palette] .live-rate small { display:block; color:var(--muted); font-size:10px; line-height:1.2; }
+html[data-palette] .live-rate strong { display:block; margin-top:2px; font-size:21px; line-height:1.15; letter-spacing:-.4px; white-space:nowrap; }
+html[data-palette] .compact-traffic-panel .traffic-chart { height:112px; }
+html[data-palette] .compact-traffic-panel .live-breakdown { margin-top:12px; padding-top:15px; }
+html[data-palette] .compact-traffic-panel .breakdown-head { margin-bottom:8px; }
+html[data-palette] .compact-traffic-panel .traffic-list { max-height:480px; }
+html[data-palette] .compact-traffic-panel .exit-ledger .exit-list { max-height:440px; }
+html[data-palette] .compact-traffic-panel .traffic-row { padding:12px 4px; }
+@media(max-width:760px) {
+  html[data-palette] .compact-traffic-panel { padding:18px 16px; }
+  html[data-palette] .live-traffic-compact-head { align-items:flex-start; flex-direction:column; gap:12px; }
+  html[data-palette] .live-rates { width:100%; gap:30px; }
+  html[data-palette] .compact-traffic-panel .traffic-list { max-height:420px; }
+  html[data-palette] .compact-traffic-panel .exit-ledger .exit-list { max-height:380px; }
+}

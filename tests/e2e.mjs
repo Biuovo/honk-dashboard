@@ -80,6 +80,8 @@ try {
   await evaluate(`document.querySelector('.exit-ledger .destination-tools .btn').click()`);
   assert(await evaluate(`document.querySelector('.exit-ledger').classList.contains('show-all')`), 'destination list can expand beyond its internal scroll height');
   await evaluate(`document.querySelector('.exit-ledger .destination-tools .btn').click()`);
+  assert((await evaluate(`document.querySelector('.compact-traffic-panel .traffic-chart').getBoundingClientRect().height`)) <= 130, 'realtime chart is compact so the detail list owns most of the card');
+  await screenshot('02c-overview-exits-tab.png');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按连接')).click()`);
   await screenshot('01-overview-light.png');
   await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(250); await screenshot('02-overview-bottom-light.png'); await evaluate(`window.scrollTo(0, 0)`);
