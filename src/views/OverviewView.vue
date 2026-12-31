@@ -280,6 +280,20 @@ const sortedExits = computed(() => {
 })
 function exitPercent(item: { value: number }) { return outboundTotal.value > 0 ? item.value / outboundTotal.value * 100 : 0 }
 const compositionItems = computed(() => outboundDisplay.value.slice(0, 8).map(item => ({ key: item.key, name: item.name, value: item.value, color: item.color })))
+const hoveredExitName = ref('')
+// Magnified strip gives tiny exits a wide, readable, clickable segment while the donut keeps exact proportions.
+const zoomSegments = computed(() => {
+  const items = compositionItems.value.filter(item => item.value > 0)
+  const sumValue = items.reduce((s, item) => s + item.value, 0) || 1
+  const floor = Math.min(0.14, 0.86 / Math.max(1, items.length))
+  const weights = items.map(item => Math.max(item.value / sumValue, floor))
+  const weightSum = weights.reduce((a, b) => a + b, 0) || 1
+  return items.map((item, i) => ({
+    ...item,
+    share: item.value / sumValue,
+    widthPct: (weights[i] / weightSum) * 100,
+  }))
+})
 
 let timers: ReturnType<typeof setInterval>[] = []
 onMounted(() => {
@@ -324,12 +338,26 @@ watch(() => store.refreshTick, () => void loadAll())
     <section class="panel live-traffic-panel detail-only-panel">
       <section class="live-breakdown">
         <div v-if="outboundDisplay.length" class="composition-strip" :class="{ filtered: !!selectedExitFilter }">
-          <div class="composition-donut"><DonutChart :items="compositionItems" :selected-name="selectedExitFilter?.name" :center-value="formatBytes(outboundTotal)" center-label="累计流量" @select="selectExit" @clear="clearExitFilter" /></div>
+          <div class="composition-donut"><DonutChart :items="compositionItems" :selected-name="selectedExitFilter?.name" :hovered-name="hoveredExitName" :center-value="formatBytes(outboundTotal)" center-label="累计流量" @select="selectExit" @clear="clearExitFilter" /></div>
           <div class="composition-copy">
-            <div class="composition-title"><strong>累计构成</strong><span>点击色块查看对应明细</span><button type="button" class="link-btn" @click="showAllExits">查看全部</button></div>
+            <div class="composition-title"><strong>累计构成</strong><span>圆环为真实比例 · 放大色带方便点选小占比</span><button type="button" class="link-btn" @click="showAllExits">查看全部</button></div>
+            <div class="zoom-strip" role="group" aria-label="小占比放大色带">
+              <button
+                v-for="seg in zoomSegments"
+                :key="seg.key"
+                type="button"
+                class="zoom-seg"
+                :class="{ selected: selectedExitKey === seg.key, dimmed: (hoveredExitName || selectedExitFilter?.name) && (hoveredExitName || selectedExitFilter?.name) !== seg.name }"
+                :style="{ backgroundColor: seg.color, flexGrow: seg.widthPct }"
+                :title="`${seg.name}：真实占比 ${(seg.share * 100).toFixed(2)}%，${formatBytes(seg.value)}（点击筛选明细）`"
+                @mouseenter="hoveredExitName = seg.name"
+                @mouseleave="hoveredExitName = ''"
+                @click="selectExit(seg.name)"
+              ><span class="zoom-seg-name">{{ seg.name }}</span><b>{{ (seg.share * 100).toFixed(1) }}%</b></button>
+            </div>
             <div class="composition-legend">
-              <button v-for="item in compositionItems" :key="item.key" type="button" class="composition-chip" :class="{ selected: selectedExitKey === item.key }" :style="{ '--chip-color': item.color }" :title="`查看「${item.name}」的累计明细`" @click="selectExit(item.name)">
-                <i></i><span class="chip-name">{{ item.name }}</span><b>{{ exitPercent(item).toFixed(1) }}%</b><small>{{ formatBytes(item.value) }}</small>
+              <button v-for="item in compositionItems" :key="item.key" type="button" class="composition-chip" :class="{ selected: selectedExitKey === item.key }" :style="{ '--chip-color': item.color }" :title="`查看「${item.name}」的累计明细（真实占比 ${(exitPercent(item)).toFixed(2)}%）`" @mouseenter="hoveredExitName = item.name" @mouseleave="hoveredExitName = ''" @click="selectExit(item.name)">
+                <i></i><span class="chip-name">{{ item.name }}</span><b>{{ exitPercent(item).toFixed(item.value / Math.max(1, outboundTotal) < 0.01 ? 2 : 1) }}%</b><small>{{ formatBytes(item.value) }}</small>
               </button>
             </div>
           </div>

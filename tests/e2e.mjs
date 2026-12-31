@@ -68,7 +68,9 @@ try {
   assert(!(await text('.live-traffic-panel')).includes('未记录命中规则'), 'connections without a rule expression show default-routing semantics instead of an unknown-rule placeholder');
   assert((await evaluate(`getComputedStyle(document.querySelector('.traffic-list')).overflowY`)) === 'auto', 'live traffic details scroll inside their fixed-height card');
   assert(await evaluate(`!document.querySelector('.traffic-chart')`), 'duplicate realtime traffic curve panel is removed');
-  assert(await evaluate(`Array.from(document.querySelectorAll('.donut-arc')).some(c => parseFloat(c.getAttribute('stroke-dasharray')) < 14)`), 'donut slices keep true visual proportions instead of artificially widening small shares');
+  assert(await evaluate(`Array.from(document.querySelectorAll('.donut-arc')).some(c => parseFloat(c.getAttribute('stroke-dasharray')) < 14)`), 'donut slices keep true visual proportions');
+  assert(await evaluate(`document.querySelectorAll('.zoom-seg').length >= 3`), 'magnified strip renders clickable segments for all exits');
+  assert(await evaluate(`(() => { const segs = Array.from(document.querySelectorAll('.zoom-seg')).map(e => e.getBoundingClientRect().width); return segs.every(w => w >= 64); })()`), 'tiny exit segments in the magnified strip stay wide and clickable');
   assert(await visible('.composition-strip .donut') && (await text('.composition-strip')).includes('累计构成') && (await text('.composition-strip')).includes('Proxy'), 'cumulative composition donut and per-exit shares are immediately visible');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-tabs, .breakdown-head')).length`).catch(() => 0);
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按规则')).click()`);
