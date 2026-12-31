@@ -4,7 +4,6 @@ import { Activity, ArrowDown, ArrowUp, Clock3, Cpu, ListFilter, MemoryStick, Net
 import { apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
-import DonutChart from '../components/DonutChart.vue'
 import Sparkline from '../components/Sparkline.vue'
 
 const store = useAppStore()
@@ -253,7 +252,7 @@ const liveConnections = computed(() => connections.value.map((row: any, index: n
 }).sort((a, b) => (b.down + b.up) - (a.down + a.up)))
 const trafficRules = computed(() => {
   const rows = new Map<string, { key: string; rule: string; exit: string; count: number; down: number; up: number }>()
-  for (const row of liveConnections.value) {
+  for (const row of filteredLiveConnections.value) {
     const key = `${row.rule}\0${row.exit}`
     const item = rows.get(key) || { key, rule: row.rule, exit: row.exit, count: 0, down: 0, up: 0 }
     item.count += 1; item.down += row.down; item.up += row.up; rows.set(key, item)
@@ -286,9 +285,17 @@ const exitRouteQuery = computed(() => {
   if (!item) return ''
   return item.key.split('\0')[1] || item.name
 })
-function selectExit(name: string) {
+function toggleExit(name: string) {
   const item = outboundDisplay.value.find(entry => entry.name === name)
-  selectedExitKey.value = item ? item.key : ''
+  if (!item) return
+  if (selectedExitKey.value === item.key) { clearExitFilter(); return }
+  selectedExitKey.value = item.key
+  exitSearch.value = ''
+}
+function openExitConnections(name: string) {
+  const item = outboundDisplay.value.find(entry => entry.name === name)
+  if (!item) return
+  selectedExitKey.value = item.key
   exitSearch.value = ''
   trafficTab.value = 'connections'
 }
@@ -309,21 +316,9 @@ const sortedExits = computed(() => {
   })
 })
 function exitPercent(item: { value: number }) { return outboundTotal.value > 0 ? item.value / outboundTotal.value * 100 : 0 }
-const compositionItems = computed(() => outboundDisplay.value.slice(0, 8).map(item => ({ key: item.key, name: item.name, value: item.value, color: item.color })))
-const hoveredExitName = ref('')
-// Magnified strip gives tiny exits a wide, readable, clickable segment while the donut keeps exact proportions.
-const zoomSegments = computed(() => {
-  const items = compositionItems.value.filter(item => item.value > 0)
-  const sumValue = items.reduce((s, item) => s + item.value, 0) || 1
-  const floor = Math.min(0.14, 0.86 / Math.max(1, items.length))
-  const weights = items.map(item => Math.max(item.value / sumValue, floor))
-  const weightSum = weights.reduce((a, b) => a + b, 0) || 1
-  return items.map((item, i) => ({
-    ...item,
-    share: item.value / sumValue,
-    widthPct: (weights[i] / weightSum) * 100,
-  }))
-})
+const compositionRows = computed(() => outboundDisplay.value.slice(0, 8))
+const hoveredExitKey = ref('')
+const highlightExitKey = computed(() => hoveredExitKey.value || selectedExitKey.value)
 
 let timers: ReturnType<typeof setInterval>[] = []
 onMounted(() => {
@@ -367,36 +362,28 @@ watch(() => store.refreshTick, () => void loadAll())
 
     <section class="panel live-traffic-panel detail-only-panel">
       <section class="live-breakdown">
-        <div v-if="outboundDisplay.length" class="composition-strip" :class="{ filtered: !!selectedExitFilter }">
-          <div class="composition-donut"><DonutChart :items="compositionItems" :selected-name="selectedExitFilter?.name" :hovered-name="hoveredExitName" :center-value="formatBytes(outboundTotal)" center-label="累计流量" @select="selectExit" @clear="clearExitFilter" /></div>
-          <div class="composition-copy">
-            <div class="composition-title"><strong>累计构成</strong><span>圆环为真实比例 · 放大色带方便点选小占比</span><button type="button" class="link-btn" @click="showAllExits">查看全部</button></div>
-            <div class="zoom-strip" role="group" aria-label="小占比放大色带">
-              <button
-                v-for="seg in zoomSegments"
-                :key="seg.key"
-                type="button"
-                class="zoom-seg"
-                :class="{ selected: selectedExitKey === seg.key, dimmed: (hoveredExitName || selectedExitFilter?.name) && (hoveredExitName || selectedExitFilter?.name) !== seg.name }"
-                :style="{ backgroundColor: seg.color, flexGrow: seg.widthPct }"
-                :title="`${seg.name}：真实占比 ${(seg.share * 100).toFixed(2)}%，${formatBytes(seg.value)}（点击筛选明细）`"
-                @mouseenter="hoveredExitName = seg.name"
-                @mouseleave="hoveredExitName = ''"
-                @click="selectExit(seg.name)"
-              ><span class="zoom-seg-name">{{ seg.name }}</span><b>{{ (seg.share * 100).toFixed(1) }}%</b></button>
-            </div>
-            <div class="composition-legend">
-              <button v-for="item in compositionItems" :key="item.key" type="button" class="composition-chip" :class="{ selected: selectedExitKey === item.key }" :style="{ '--chip-color': item.color }" :title="`查看「${item.name}」的累计明细（真实占比 ${(exitPercent(item)).toFixed(2)}%）`" @mouseenter="hoveredExitName = item.name" @mouseleave="hoveredExitName = ''" @click="selectExit(item.name)">
-                <i></i><span class="chip-name">{{ item.name }}</span><b>{{ exitPercent(item).toFixed(item.value / Math.max(1, outboundTotal) < 0.01 ? 2 : 1) }}%</b><small>{{ formatBytes(item.value) }}</small>
-              </button>
-            </div>
+        <section v-if="outboundDisplay.length" class="composition-ledger">
+          <div class="composition-ledger-head">
+            <div><h2>累计构成</h2><span>总累计 {{ formatBytes(outboundTotal) }} · 真实比例分布；点击行筛选明细，再点一次取消</span></div>
+            <button v-if="selectedExitFilter" type="button" class="link-btn" @click="clearExitFilter">重置筛选</button>
+            <button v-else-if="outboundDisplay.length > 8" type="button" class="link-btn" @click="showAllExits">查看全部 {{ outboundDisplay.length }} 个出口</button>
           </div>
-        </div>
+          <div class="proportion-bar" role="img" aria-label="累计流量真实比例分布">
+            <span v-for="item in outboundDisplay" :key="item.key" class="proportion-seg" :class="{ dimmed: !!highlightExitKey && highlightExitKey !== item.key }" :style="{ width: exitPercent(item) + '%', backgroundColor: item.color }" :title="`${item.name}：${exitPercent(item).toFixed(exitPercent(item) < 1 ? 2 : 1)}%`" @click="toggleExit(item.name)"></span>
+          </div>
+          <div class="exit-stat-grid">
+            <button v-for="item in compositionRows" :key="item.key" type="button" class="exit-stat-row" :class="{ selected: selectedExitKey === item.key }" :title="`筛选「${item.name}」对应明细（再点一次取消）`" @mouseenter="hoveredExitKey = item.key" @mouseleave="hoveredExitKey = ''" @click="toggleExit(item.name)">
+              <span class="exit-stat-main"><span class="exit-stat-dot" :style="{ backgroundColor: item.color }"></span><strong>{{ item.name }}</strong><small>{{ item.kind === 'builtin' ? '内置出口' : item.kind === 'group' ? '策略组' : '其他出口' }} · {{ item.active }} 活跃</small></span>
+              <span class="exit-stat-numbers"><strong>{{ exitPercent(item).toFixed(exitPercent(item) < 1 ? 2 : 1) }}%</strong><small>{{ formatBytes(item.value) }}</small></span>
+              <span class="exit-stat-meter"><i :style="{ width: Math.max(0.4, exitPercent(item)) + '%', backgroundColor: item.color }"></i></span>
+            </button>
+          </div>
+        </section>
         <div class="breakdown-head">
-          <div><h3>流量明细</h3><p>{{ selectedExitFilter ? `正在查看经「${selectedExitFilter.name}」出站的实时连接` : trafficTab === 'exits' ? '按策略组或内置出口查看运行累计；点击任一出口查看具体连接' : '看清当前速率来自哪条连接、命中哪条规则' }}</p></div>
+          <div><h3>流量明细</h3><p>{{ selectedExitFilter ? (trafficTab === 'rules' ? `「${selectedExitFilter.name}」下的命中规则汇总` : trafficTab === 'exits' ? `「${selectedExitFilter.name}」的累计账本` : `经「${selectedExitFilter.name}」出站的实时连接明细`) : trafficTab === 'exits' ? '按策略组或内置出口查看运行累计；点击出口行查看具体连接' : '看清当前速率来自哪条连接、命中哪条规则' }}</p></div>
           <div class="segmented"><button type="button" :class="{ active: trafficTab === 'connections' }" @click="trafficTab = 'connections'">按连接</button><button type="button" :class="{ active: trafficTab === 'rules' }" @click="trafficTab = 'rules'">按规则</button><button type="button" :class="{ active: trafficTab === 'exits' }" @click="trafficTab = 'exits'">按出口累计</button></div>
         </div>
-        <div v-if="selectedExitFilter && trafficTab !== 'exits'" class="exit-context-bar">
+        <div v-if="selectedExitFilter" class="exit-context-bar">
           <div class="exit-context-main"><span class="exit-context-dot" :style="{ background: selectedExitFilter.color }"></span><strong>{{ selectedExitFilter.name }}</strong><span class="exit-context-meta">累计 {{ formatBytes(selectedExitFilter.value) }} · 占 {{ exitPercent(selectedExitFilter).toFixed(1) }}%</span><span class="exit-context-count">匹配 {{ filteredLiveConnections.length }} 条实时连接</span></div>
           <div class="exit-context-actions"><RouterLink :to="{ path: '/connections', query: { q: exitRouteQuery } }" class="link-btn">去实时连接页查看</RouterLink><button type="button" class="btn exit-clear-btn" @click="clearExitFilter">× 清除筛选</button></div>
         </div>
@@ -425,7 +412,7 @@ watch(() => store.refreshTick, () => void loadAll())
             <div class="destination-tools"><label class="exit-search"><Search :size="14" /><input v-model="exitSearch" placeholder="搜索出口"></label><select v-model="exitSort" aria-label="出口排序"><option value="bytes">按流量</option><option value="name">按名称</option><option value="recent">按近期新增</option></select><button class="btn" type="button" @click="exitsExpanded = !exitsExpanded">{{ exitsExpanded ? '收起列表' : '展开全部' }}</button></div>
           </div>
           <div v-if="sortedExits.length" class="exit-list">
-            <article v-for="item in sortedExits" :key="item.key" class="exit-row clickable" :class="{ selected: selectedExitKey === item.key }" title="点击查看该出口的具体实时连接" @click="selectExit(item.name)">
+            <article v-for="item in sortedExits" :key="item.key" class="exit-row clickable" :class="{ selected: selectedExitKey === item.key }" title="点击查看该出口的具体实时连接" @click="openExitConnections(item.name)">
               <div class="exit-name"><i :style="{ background: item.color }"></i><div><strong>{{ item.name }}</strong><small>{{ item.kind === 'builtin' ? '内置出口' : item.kind === 'group' ? '策略组' : '其他出口' }} · {{ item.active }} 条活跃连接</small></div></div>
               <div class="exit-value"><strong>{{ formatBytes(item.value) }}</strong><small>{{ exitPercent(item).toFixed(1) }}%</small></div>
               <div class="exit-share"><span><i :style="{ width: Math.max(.3, exitPercent(item)) + '%', background: item.color }"></i></span><em v-if="item.recent === null">采样中…</em><em v-else-if="item.recent === undefined">无法归因</em><em v-else-if="item.recent > 0">+{{ formatBytes(item.recent) }} / 5 秒</em><em v-else class="idle">近 5 秒无新增</em></div>
