@@ -20,6 +20,8 @@ import './styles/official.css'
 import './styles/overview-flow.css'
 // 5 · Default theme finishing layer (cloud-scoped; always wins the cascade)
 import './styles/cloud.css'
+// 6 · Apple-inspired clarity, typography and spacious layout for the default theme
+import './styles/apple.css'
 
 const app = createApp(App)
 app.use(createPinia())

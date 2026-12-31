@@ -4,7 +4,11 @@ import { api, ApiError, getToken, setToken, THEME_KEY } from '../api/client'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 export const PALETTES = [
-  { id: 'cloud', label: '极简云控', desc: '通透蓝白 · 原创默认', light: 'Cloud Light', dark: 'Cloud Dark' },
+  { id: 'cloud', label: 'Apple 简约', desc: '清晰大气 · 原创默认', light: 'Apple Light', dark: 'Apple Dark' },
+  { id: 'graphite', label: '石墨', desc: '中性灰阶 · 克制专业', light: 'Graphite Light', dark: 'Graphite Dark' },
+  { id: 'mint', label: '薄荷', desc: '清新绿意 · 柔和自然', light: 'Mint Light', dark: 'Mint Dark' },
+  { id: 'sunset', label: '落日', desc: '暖橙画布 · 明亮温暖', light: 'Sunset Light', dark: 'Sunset Dark' },
+  { id: 'lavender', label: '薰衣草', desc: '淡紫灰调 · 安静优雅', light: 'Lavender Light', dark: 'Lavender Dark' },
   { id: 'rose-pine', label: 'Rosé Pine', desc: '暖纸色 · 柔和低饱和', light: 'Dawn', dark: 'Moon' },
   { id: 'catppuccin', label: 'Catppuccin', desc: '粉彩 · 个性鲜明', light: 'Latte', dark: 'Mocha' },
   { id: 'nord', label: 'Nord', desc: '极地蓝灰 · 冷静', light: 'Snow Storm', dark: 'Polar Night' },

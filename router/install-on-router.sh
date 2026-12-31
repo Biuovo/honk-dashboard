@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install Honk Dashboard v2 static UI on an OpenWrt router running Honk Native API.
+# Install Honk Dashboard static UI on an OpenWrt router running Honk Native API.
 # Re-runnable. Backs up the old UI and Honk config under /root, rolls back on failed verification.
 set -eu
 DEST="${HONK_DASHBOARD_DEST:-/usr/share/honk-dashboard}"
@@ -38,7 +38,7 @@ cp "$SOURCE_DIR/sha256.js" "$DEST/sha256.js"
 cp -R "$SOURCE_DIR/assets" "$DEST/assets"
 if [ -d "$SOURCE_DIR/icons" ]; then cp -R "$SOURCE_DIR/icons" "$DEST/icons"; fi
 find "$DEST" -type f -exec chmod 0644 {} +
-say "已安装 Honk Dashboard v2 到 $DEST"
+say "已安装 Honk Dashboard 到 $DEST"
 
 # v2.0.3 removed the optional system adapter page. Back up and remove a previously installed adapter if present.
 if [ -f /www/cgi-bin/honk-sysinfo ]; then
@@ -95,7 +95,7 @@ if [ "$SKIP_VERIFY" = "1" ]; then say "已跳过 HTTP 验证（测试模式）�
   done
   rm -f "$TMP" 2>/dev/null || true
   if [ "$OK" != "1" ]; then say "尝试访问 $VERIFY_URL 没有得到新面板页面。"; rollback; fi
-  say "HTTP 验证通过：Honk 正在提供 Honk Dashboard v2。"
+  say "HTTP 验证通过：Honk 正在提供 Honk Dashboard。"
 fi
 LAN_IP="${HONK_PANEL_LAN_IP:-}"
 if [ -z "$LAN_IP" ] && command -v uci >/dev/null 2>&1; then LAN_IP=$(uci -q get network.lan.ipaddr 2>/dev/null || true); fi

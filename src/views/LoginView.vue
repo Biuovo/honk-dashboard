@@ -36,7 +36,7 @@ async function submit() {
           <div><strong>Honk</strong><small>DASHBOARD</small></div>
         </div>
         <div class="login-copy">
-          <span class="login-kicker"><Sparkles :size="13" /> CONTROL PLANE · v2</span>
+          <span class="login-kicker"><Sparkles :size="13" /> CONTROL PLANE</span>
           <h1>看清每一次<br /><em>连接与去向。</em></h1>
           <p>为 Honk 打造的现代管理面板。实时流量、节点状态、规则追踪和系统观测，集中在一个清晰的工作台里。</p>
         </div>

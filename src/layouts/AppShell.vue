@@ -40,14 +40,14 @@ async function logout() {
     <aside class="side-rail">
       <RouterLink to="/overview" class="rail-brand">
         <span class="brand-mark"><Activity :size="22" :stroke-width="2.4" /></span>
-        <span><strong>Honk</strong><small>DASHBOARD</small></span>
+        <span><strong>Honk</strong><small>网络控制中心</small></span>
       </RouterLink>
 
       <nav class="rail-nav" aria-label="主导航">
         <template v-for="group in groups" :key="group.name">
           <div class="rail-label">{{ group.name }}</div>
           <RouterLink v-for="item in group.items" :key="item.id" :to="`/${item.id}`" class="rail-item" :class="{ active: route.name === item.id }" :data-nav="item.id">
-            <component :is="item.icon" :size="17" :stroke-width="1.9" /><span>{{ item.label }}</span>
+            <component :is="item.icon" :size="18" :stroke-width="1.8" /><span>{{ item.label }}</span>
             <i v-if="item.id === 'overview'" class="rail-live"></i>
           </RouterLink>
         </template>
@@ -55,7 +55,7 @@ async function logout() {
 
       <div class="rail-foot">
         <div class="rail-status">
-          <div class="rail-status-top"><span class="dot good pulse"></span><b>Native API</b><span>已连接</span></div>
+          <div class="rail-status-top"><span class="dot good pulse"></span><b>Honk 服务</b><span>已连接</span></div>
           <div class="rail-status-info">
             <span>{{ store.engineVersion || 'Honk' }}</span>
             <span>{{ store.capabilities ? Object.keys(store.resources).length + ' 项能力' : '能力检测中' }}</span>
@@ -68,20 +68,19 @@ async function logout() {
     <div class="work-area">
       <header class="work-head">
         <div class="work-title">
-          <span class="work-eyebrow">HONK / {{ meta.eyebrow || 'OVERVIEW' }}</span>
           <h1>{{ meta.title || '总览' }}</h1>
           <p v-if="meta.subtitle">{{ meta.subtitle }}</p>
         </div>
         <div class="work-actions">
-          <span class="connection-pill"><span class="dot good"></span><span>原生 API 已连接</span></span>
-          <button class="icon-btn" type="button" title="刷新当前页面" aria-label="刷新当前页面" @click="store.requestRefresh()"><RefreshCw :size="16" /></button>
-          <button id="theme-toggle" class="icon-btn theme-toggle" type="button" :title="themeTitle" :aria-label="themeTitle" @click="store.cycleTheme()"><component :is="themeIcon" :size="16" /></button>
+          <span class="connection-pill"><span class="dot good"></span><span>Honk 已连接</span></span>
+          <button class="icon-btn" type="button" title="刷新当前页面" aria-label="刷新当前页面" @click="store.requestRefresh()"><RefreshCw :size="17" /></button>
+          <button id="theme-toggle" class="icon-btn theme-toggle" type="button" :title="themeTitle" :aria-label="themeTitle" @click="store.cycleTheme()"><component :is="themeIcon" :size="17" /></button>
         </div>
       </header>
       <main class="view-stage">
         <slot />
       </main>
-      <footer class="work-foot"><span>Honk Dashboard v2.0</span><span>Capability-driven · Native API</span></footer>
+      <footer class="work-foot"><span>Honk Dashboard</span><span>为 OpenWrt 而设计</span></footer>
     </div>
 
     <nav class="mobile-dock" aria-label="移动端导航">

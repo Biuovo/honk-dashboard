@@ -134,6 +134,10 @@ const sortedNodes = computed(() => {
 })
 const healthyCount = computed(() => nodes.value.filter(n => pickNodeObservation(n)?.state === 'healthy').length)
 const measuredCount = computed(() => nodes.value.filter(n => pickNodeObservation(n)).length)
+const visibleGroups = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return groups.value.filter(group => !q || `${group.name} ${(group.members || []).map((m: any) => m.name).join(' ')}`.toLowerCase().includes(q))
+})
 
 async function loadGroups(silent = false) {
   if (!store.can('groups')) return
@@ -146,6 +150,7 @@ async function loadGroups(silent = false) {
       try { return await api<any>(`/api/v1/groups/${encodeURIComponent(g.id)}`) } catch { return { ...g, members: [] } }
     }))
     groups.value = detailed
+    if (!expandedGroupId.value && detailed.length) expandedGroupId.value = detailed[0].id
     if (!detailed.some((g: any) => g.id === selectedGroupId.value)) selectedGroupId.value = detailed[0]?.id || ''
     loadError.value = ''
   } catch (e) { loadError.value = errorText(e) } finally { loading.value = false }
@@ -208,6 +213,11 @@ async function probeGroup(group: any) {
     await loadAll(true)
   }
 }
+async function probeAllGroups() {
+  for (const group of groups.value) {
+    if (!probing.value.has(group.id)) await probeGroup(group)
+  }
+}
 async function selectMember(group: any, row: MemberRow) {
   if (busy.value.has(group.id)) return
   const sel = selectedTcp(group), pinned = isPinned(group)
@@ -241,93 +251,48 @@ watch(() => store.refreshTick, () => void loadAll())
 </script>
 
 <template>
-  <div class="proxies-view">
-    <section class="proxies-top">
-      <div class="mini-kpis">
-        <div><span class="mini-icon"><Layers3 :size="16" /></span><p><small>策略组</small><b>{{ groups.length }}</b></p></div>
-        <div><span class="mini-icon indigo"><Network :size="16" /></span><p><small>节点总数</small><b>{{ nodes.length }}</b></p></div>
-        <div><span class="mini-icon good"><Activity :size="16" /></span><p><small>健康节点</small><b>{{ healthyCount }}<em>/ {{ nodes.length }}</em></b></p></div>
-      </div>
-      <div class="proxies-tools">
-        <div class="segmented">
-          <button type="button" :class="{ active: tab === 'groups' }" @click="tab = 'groups'"><Layers3 :size="13" style="vertical-align:-2px;margin-right:4px" />策略组</button>
-          <button type="button" :class="{ active: tab === 'nodes' }" @click="tab = 'nodes'"><Server :size="13" style="vertical-align:-2px;margin-right:4px" />全部节点</button>
-        </div>
-        <button class="btn btn-sm" type="button" :disabled="loading" @click="loadAll()"><RefreshCw :size="13" :class="{ spin: loading }" />刷新</button>
-      </div>
-    </section>
+  <div class="proxies-view proxy-page">
+    <div class="proxy-summary"><span><strong>{{ groups.length }}</strong>个策略组</span><i></i><span><strong>{{ nodes.length }}</strong>个节点</span><i></i><span><strong>{{ healthyCount }}</strong>个健康节点</span></div>
+    <div class="proxy-toolbar"><label class="exit-search"><Search :size="15" /><input v-model="search" placeholder="搜索策略组或节点"></label><div class="segmented"><button type="button" :class="{ active: tab === 'groups' }" @click="tab = 'groups'">策略组</button><button type="button" :class="{ active: tab === 'nodes' }" @click="tab = 'nodes'">全部节点</button></div><button v-if="tab === 'groups'" class="btn btn-primary" type="button" :disabled="!groups.length || probing.size > 0" @click="probeAllGroups"><Zap :size="14" />全部测速</button><button v-else class="btn" type="button" :disabled="loading" @click="loadAll()"><RefreshCw :size="14" :class="{ spin: loading }" />刷新</button></div>
     <div v-if="loadError" class="banner error"><CircleDot :size="14" />读取节点组失败：{{ loadError }}</div>
 
     <template v-if="tab === 'groups'">
-      <div v-if="!groups.length && loading" class="panel empty"><RefreshCw :size="24" class="spin" /><strong>正在读取策略组…</strong></div>
-      <div v-else-if="!groups.length" class="panel empty"><Layers3 :size="26" /><strong>没有可显示的节点组</strong><span>请确认 Honk 配置中定义了 group，或当前会话有权限读取。</span></div>
+      <div v-if="!visibleGroups.length && loading" class="panel empty"><RefreshCw :size="24" class="spin" /><strong>正在读取策略组…</strong></div>
+      <div v-else-if="!visibleGroups.length" class="panel empty"><Layers3 :size="26" /><strong>{{ search ? '没有匹配的策略组' : '没有可显示的节点组' }}</strong><span>{{ search ? '换个关键词试试。' : '请确认 Honk 配置中定义了 group。' }}</span></div>
       <div v-else class="proxy-rule-list">
-        <article v-for="group in groups" :key="group.id" class="panel group-v2 group-deck group-compact group-panel" :class="['tone-' + (policyTone[policyKinds(group)] || 'pine'), { expanded: expandedGroupId === group.id }]">
-          <header class="group-head-v2">
-            <div class="group-identity">
-              <span class="group-glyph" :class="policyKinds(group)" :title="groupIconTitle(group)">
-                <img v-if="groupIconUrl(group)" :src="groupIconUrl(group)" alt="" decoding="async" referrerpolicy="no-referrer" @error="failGroupIcon(group.id)" />
-                <span v-else-if="groupIconText(group)" class="group-glyph-emoji">{{ groupIconText(group) }}</span>
-                <component v-else :is="groupGlyph(group)" :size="21" />
-              </span>
-              <div class="group-head-copy">
-                <div class="group-title-line"><h2>{{ group.name }}</h2><span class="policy-chip" :class="policyKinds(group)">{{ policyText(group) }}</span><span v-if="isPinned(group)" class="pin-tag"><i></i>手动固定</span></div>
-                <div class="group-current-line">
-                  <span class="current-label">当前出口</span>
-                  <span class="current-exit-chip">
-                    <span class="current-exit-flag"><img v-if="memberFlagSrc(selectedMember(group))" :src="memberFlagSrc(selectedMember(group))" alt="" /><component v-else :is="protocolIcon(protocolOf(selectedMember(group) || {}))" :size="13" /></span>
-                    <b>{{ selectedMember(group)?.name || '由策略决定' }}</b><small>{{ selectedMember(group) ? protocolOf(selectedMember(group)) + ' · ' + (regionForMember(selectedMember(group) || {})?.label || policyText(group)) : policyText(group) }}</small>
-                  </span>
-                  <span class="current-lat" :class="latencyClass(selectedRow(group)?.info)"><b>{{ latencyText(selectedRow(group)?.info) }}</b><small>实测</small></span>
-                  <span class="current-quality"><i :class="latencyClass(selectedRow(group)?.info)" :style="{ width: latencyMeta(selectedRow(group)?.info).width + '%' }"></i></span>
-                </div>
-              </div>
-            </div>
-            <div class="group-actions">
-              <button class="group-expand" type="button" :class="{ open: expandedGroupId === group.id }" :aria-expanded="expandedGroupId === group.id" :title="expandedGroupId === group.id ? '收起成员' : '展开成员'" @click="toggleGroup(group)"><ChevronDown :size="15" /></button>
-              <button class="btn btn-sm probe-btn" type="button" :disabled="probing.has(group.id) || !probeSetup()" :title="!probeSetup() ? '当前 Honk 没有声明可用的探测能力' : '通过 Honk 原生 HTTP 探测测量全部成员'" @click="probeGroup(group)"><Zap :size="13" :class="{ spin: probing.has(group.id) }" />{{ probing.has(group.id) ? '测速中…' : '一键测速' }}</button>
-              <button v-if="isPinned(group) && group.capabilities?.can_override" class="btn btn-sm" type="button" :disabled="busy.has(group.id)" @click="clearOverride(group)"><RotateCcw :size="13" />恢复自动</button>
-            </div>
+        <article v-for="group in visibleGroups" :key="group.id" class="panel proxy-group-card group-v2" :class="{ expanded: expandedGroupId === group.id }">
+          <header class="proxy-group-head group-head-v2">
+            <span class="group-logo group-glyph" :title="groupIconTitle(group)"><img v-if="groupIconUrl(group)" :src="groupIconUrl(group)" alt="" @error="failGroupIcon(group.id)" /><span v-else-if="groupIconText(group)">{{ groupIconText(group) }}</span><component v-else :is="groupGlyph(group)" :size="21" /></span>
+            <div class="group-title group-title-line"><h2>{{ group.name }}</h2><p>{{ policyText(group) }} · {{ rowsFor(group).length }} 个节点</p></div>
+            <div class="group-current group-current-line"><span class="current-exit-flag"><img v-if="memberFlagSrc(selectedMember(group))" :src="memberFlagSrc(selectedMember(group))" alt="" /><component v-else :is="protocolIcon(protocolOf(selectedMember(group) || {}))" :size="15" /></span><span class="current-exit-chip"><b>{{ selectedMember(group)?.name || '由策略决定' }}</b><small>当前出口</small></span></div>
+            <div class="group-lat current-lat" :class="latencyClass(selectedRow(group)?.info)"><b>{{ latencyText(selectedRow(group)?.info) }}</b><small>实时延迟</small></div>
+            <div class="group-actions"><button class="btn probe-btn" type="button" :disabled="probing.has(group.id) || !probeSetup()" @click="probeGroup(group)"><Zap :size="14" />{{ probing.has(group.id) ? '测速中' : '测速' }}</button><button class="expand-button group-expand" type="button" :aria-expanded="expandedGroupId === group.id" @click="toggleGroup(group)"><ChevronDown :size="16" /></button></div>
           </header>
-          <div v-if="expandedGroupId === group.id" class="member-row member-deck">
-            <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="member-pill member-card" :class="{ selected: row.selected, pinned: row.selected && row.pinned, pending: pendingMember === `${group.id}\0${row.member.id}` }" :disabled="busy.has(group.id) || !canSelect(group)" :title="row.member.name + ' · ' + latencyText(row.info)" @click="selectMember(group, row)">
-              <span class="member-flag region-badge" :class="{ 'fallback-icon': !memberFlagSrc(row.member) }"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else-if="row.member.kind === 'group'" :is="Layers3" :size="15" /><component v-else :is="protocolIcon(protocolOf(row.member))" :size="15" /></span>
-              <span class="member-copy"><span class="member-label">{{ row.member.name }}</span><small><component :is="protocolIcon(protocolOf(row.member))" :size="10" />{{ protocolOf(row.member) }}</small></span>
-              <span class="member-tail">
-                <span v-if="pendingMember === `${group.id}\0${row.member.id}`" class="spinner-mini"></span>
-                <span v-else-if="row.selected" class="member-tick checked"><Check v-if="!row.pinned" :size="11" :stroke-width="3" /><i v-else></i></span>
-                <span class="member-latency" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span>
-              </span>
+          <div v-if="expandedGroupId !== group.id" class="node-dots"><i v-for="row in rowsFor(group)" :key="row.member.id" :class="latencyClass(row.info)"></i><span>点击展开选择节点</span></div>
+          <div v-else class="node-grid member-row">
+            <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="proxy-node member-card" :class="{ selected: row.selected }" :disabled="busy.has(group.id) || !canSelect(group)" @click="selectMember(group, row)">
+              <span v-if="row.selected" class="node-selected"><Check :size="12" /></span>
+              <div class="node-name"><span class="node-flag"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else :is="protocolIcon(protocolOf(row.member))" :size="18" /></span><strong class="member-label">{{ row.member.name }}</strong></div>
+              <div class="node-meta"><span>{{ protocolOf(row.member) }}</span><span>{{ regionForMember(row.member)?.label || '节点' }}</span></div>
+              <div class="node-foot"><span class="node-health" :class="latencyClass(row.info)"><i></i>{{ row.selected ? '当前出口' : row.info?.state === 'healthy' ? '健康' : '未测' }}</span><span class="node-lat" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span></div>
             </button>
           </div>
-          <footer v-if="probing.has(group.id) || isPinned(group) || lastProbeAt.get(group.id)" class="group-foot-v2">
-            <span v-if="probing.has(group.id)">正在通过 Honk 原生探测测量成员延迟…</span>
-            <span v-else-if="isPinned(group)">已固定到当前节点，恢复自动后交还给策略。</span>
-            <small v-if="lastProbeAt.get(group.id)">上次测速 {{ formatClock(lastProbeAt.get(group.id)) }}</small>
-          </footer>
+          <footer v-if="probing.has(group.id) || lastProbeAt.get(group.id)" class="proxy-group-foot"><span v-if="probing.has(group.id)">正在测量全部成员延迟…</span><small v-if="lastProbeAt.get(group.id)">上次测速 {{ formatClock(lastProbeAt.get(group.id)) }}</small></footer>
         </article>
       </div>
     </template>
 
     <template v-else>
-      <div class="nodes-toolbar">
-        <div class="input-wrap nodes-search"><Search :size="15" /><input v-model="search" class="input" placeholder="搜索节点名称、协议、服务器…" /></div>
-        <span class="nodes-count">显示 {{ sortedNodes.length }} / {{ nodes.length }} · {{ measuredCount }} 个已有测量样本</span>
-      </div>
+      <div class="nodes-toolbar"><span>显示 {{ sortedNodes.length }} / {{ nodes.length }} 个节点</span><span>{{ measuredCount }} 个已有测量样本</span></div>
       <div v-if="sortedNodes.length" class="nodes-v2-grid stagger">
-        <article v-for="item in sortedNodes" :key="item.node.id" class="panel node-v2-card node-deck-card" :class="'quality-' + latencyClass(item.info)">
-          <div class="node-deck-top">
-            <span class="node-flag region-badge big" :class="{ 'fallback-icon': !nodeFlagSrc(item.node) }"><img v-if="nodeFlagSrc(item.node)" :src="nodeFlagSrc(item.node)" alt="" /><component v-else :is="protocolIcon(item.node.protocol)" :size="20" /></span>
-            <div class="node-title"><div><h3>{{ item.node.name }}</h3><span class="node-region">{{ regionForNode(item.node)?.label || '未识别地区' }}</span></div><p>{{ item.node.server || item.node.id }}<template v-if="item.node.port">:{{ item.node.port }}</template></p></div>
-            <div class="node-lat-block"><strong :class="latencyClass(item.info)">{{ latencyText(item.info) }}</strong><small>{{ latencyMeta(item.info).label }}</small></div>
-          </div>
+        <article v-for="item in sortedNodes" :key="item.node.id" class="panel node-v2-card node-deck-card">
+          <div class="node-deck-top"><span class="node-flag region-badge big"><img v-if="nodeFlagSrc(item.node)" :src="nodeFlagSrc(item.node)" alt="" /><component v-else :is="protocolIcon(item.node.protocol)" :size="20" /></span><div class="node-title"><div><h3>{{ item.node.name }}</h3><span class="node-region">{{ regionForNode(item.node)?.label || '未识别地区' }}</span></div><p>{{ item.node.server || item.node.id }}<template v-if="item.node.port">:{{ item.node.port }}</template></p></div><div class="node-lat-block"><strong :class="latencyClass(item.info)">{{ latencyText(item.info) }}</strong><small>{{ latencyMeta(item.info).label }}</small></div></div>
           <div class="node-quality"><span>链路质量</span><div><i :class="latencyClass(item.info)" :style="{ width: latencyMeta(item.info).width + '%' }"></i></div><small>{{ item.info?.observed_at ? formatClock(item.info.observed_at) + ' 观测' : '尚无测量样本' }}</small></div>
-          <div class="node-tags"><span class="protocol-badge" :class="protocolTone(item.node.protocol)"><component :is="protocolIcon(item.node.protocol)" :size="12" />{{ (item.node.protocol || 'node').toUpperCase() }}</span><span v-if="item.node.tls" class="tag">TLS</span><span v-if="item.node.stream_transport" class="tag">{{ String(item.node.stream_transport).toUpperCase() }}</span><span v-if="item.node.subscription_tag" class="tag source-tag">{{ item.node.subscription_tag }}</span></div>
-          <div class="node-groups"><span v-for="name in nodeGroups(item.node)" :key="name"><Layers3 :size="11" />{{ name }}</span><small v-if="!nodeGroups(item.node).length">未加入策略组</small></div>
-          <div class="node-stats"><span><Network :size="12" />{{ item.node.hops ? (Array.isArray(item.node.hops) ? item.node.hops.length + ' 跳代理链' : '链式代理') : '直连出站' }}</span><span title="延迟只来自 Honk 的真实节点观测或本次会话的测速结果"><Gauge :size="12" />真实延迟观测</span></div>
+          <div class="node-tags"><span class="protocol-badge">{{ (item.node.protocol || 'node').toUpperCase() }}</span><span v-if="item.node.tls" class="tag">TLS</span><span v-if="item.node.stream_transport" class="tag">{{ String(item.node.stream_transport).toUpperCase() }}</span></div>
+          <div class="node-groups"><span v-for="name in nodeGroups(item.node)" :key="name"><Layers3 :size="11" />{{ name }}</span></div>
         </article>
       </div>
-      <div v-else class="panel empty"><Search :size="24" /><strong>{{ search ? '没有匹配的节点' : '还没有节点数据' }}</strong><span>{{ search ? '换个关键词试试。' : '需要当前 Honk 提供只读节点能力。' }}</span></div>
+      <div v-else class="panel empty"><Search :size="24" /><strong>没有匹配的节点</strong></div>
     </template>
   </div>
 </template>

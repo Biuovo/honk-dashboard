@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, MemoryStick, Network, RefreshCw, ServerCog, Waypoints, Wifi } from 'lucide-vue-next'
+import { Activity, ArrowDown, ArrowUp, Clock3, Cpu, ListFilter, MemoryStick, Network, RefreshCw, Search, ServerCog, ShieldCheck, Waypoints, Wifi } from 'lucide-vue-next'
 import { apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
-import Sparkline from '../components/Sparkline.vue'
-import DonutChart from '../components/DonutChart.vue'
-import FlowMap from '../components/FlowMap.vue'
+import TrafficChart from '../components/TrafficChart.vue'
 
 const store = useAppStore()
 const runtime = ref<any>(null)
@@ -129,7 +127,10 @@ async function loadConnections() {
   if (document.hidden) return
   try {
     const [data, groupData] = await Promise.all([apiGet<any>('/api/v1/connections?type=all&limit=200&detail=full'), apiGet<any>('/api/v1/groups').catch(() => [])])
-    connections.value = [...(Array.isArray(data?.tcp) ? data.tcp : []), ...(Array.isArray(data?.udp) ? data.udp : [])]
+    connections.value = [
+      ...(Array.isArray(data?.tcp) ? data.tcp : []).map((row: any) => ({ ...row, _protocol: 'TCP' })),
+      ...(Array.isArray(data?.udp) ? data.udp : []).map((row: any) => ({ ...row, _protocol: 'UDP' })),
+    ]
     const names: Record<string, string> = {}
     for (const node of nodes.value) names[node.id] = node.name || node.id
     for (const group of (Array.isArray(groupData) ? groupData : (groupData?.groups || []))) names[group.id] = group.name || group.id
@@ -215,6 +216,43 @@ const liveUpLast = computed(() => lastHistory.value ? numOrNull(lastHistory.valu
 
 const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i % colors.length]])))
 
+const trafficTab = ref<'connections' | 'rules'>('connections')
+const exitSearch = ref('')
+const exitSort = ref<'bytes' | 'name' | 'recent'>('bytes')
+const exitsExpanded = ref(false)
+const liveConnections = computed(() => connections.value.map((row: any, index: number) => {
+  const chain = Array.isArray(row.chain) ? row.chain : []
+  const last = chain[chain.length - 1]
+  return {
+    id: row.id || index,
+    target: row.domain || row.dst || '未知目标',
+    source: `${row.pname ? row.pname + ' · ' : ''}${row.src || '未知来源'}`,
+    protocol: row._protocol || 'TCP',
+    rule: row.rule_expression || '未记录命中规则',
+    exit: (last && entityNames.value[last]) || row.outbound || '未知出口',
+    down: num(row.download_bytes_per_second),
+    up: num(row.upload_bytes_per_second),
+  }
+}).sort((a, b) => (b.down + b.up) - (a.down + a.up)))
+const trafficRules = computed(() => {
+  const rows = new Map<string, { key: string; rule: string; exit: string; count: number; down: number; up: number }>()
+  for (const row of liveConnections.value) {
+    const key = `${row.rule}\0${row.exit}`
+    const item = rows.get(key) || { key, rule: row.rule, exit: row.exit, count: 0, down: 0, up: 0 }
+    item.count += 1; item.down += row.down; item.up += row.up; rows.set(key, item)
+  }
+  return [...rows.values()].sort((a, b) => (b.down + b.up) - (a.down + a.up))
+})
+const sortedExits = computed(() => {
+  const q = exitSearch.value.trim().toLowerCase()
+  return outboundDisplay.value.filter(item => !q || item.name.toLowerCase().includes(q)).sort((a, b) => {
+    if (exitSort.value === 'name') return a.name.localeCompare(b.name)
+    if (exitSort.value === 'recent') return (b.recent || 0) - (a.recent || 0)
+    return b.value - a.value
+  })
+})
+function exitPercent(item: { value: number }) { return outboundTotal.value > 0 ? item.value / outboundTotal.value * 100 : 0 }
+
 let timers: ReturnType<typeof setInterval>[] = []
 onMounted(() => {
   void loadAll()
@@ -225,96 +263,59 @@ watch(() => store.refreshTick, () => void loadAll())
 </script>
 
 <template>
-  <div class="overview-view">
-    <section class="hero-v2">
-      <div class="hero-orb one"></div><div class="hero-orb two"></div>
-      <div class="hero-main">
-        <div class="hero-eyebrow"><span class="hero-ping" :class="{ off: !lifecycle.good }"></span>HONK ENGINE · LIVE STATUS</div>
-        <div class="hero-title-row"><h2>{{ lifecycle.label }}</h2><span class="hero-version">v{{ store.engineVersion || '—' }}</span></div>
-        <p class="hero-sub">原生 API 已连接，数据每 5 秒自动更新。当前状态与大屏同步。</p>
-        <div class="hero-chips">
-          <span><ServerCog :size="13" /> 已运行 {{ uptime }}</span>
-          <span><Wifi :size="13" /> {{ datapathLabel }}</span>
-          <span v-if="runtime?.generation?.config_revision !== null && runtime?.generation?.config_revision !== undefined"><Cpu :size="13" /> 配置修订 #{{ runtime.generation.config_revision }}</span>
-          <span><Activity :size="13" /> 节点健康 {{ healthCounts.good }}/{{ healthNodes.length }}</span>
-        </div>
-      </div>
-      <div class="hero-side">
-        <div class="hero-mini"><span>实时下载</span><strong>{{ formatRate(rates.down) }}</strong></div>
-        <div class="hero-mini"><span>实时上传</span><strong>{{ formatRate(rates.up) }}</strong></div>
-        <div class="hero-actions">
-          <RouterLink to="/connections" class="hero-btn primary">查看连接 <ArrowRight :size="14" /></RouterLink>
-          <RouterLink to="/proxies" class="hero-btn">管理节点</RouterLink>
-        </div>
-      </div>
+  <div class="overview-view final-overview">
+    <section class="status-strip panel" aria-label="系统状态摘要">
+      <div class="status-item"><span class="status-item-icon blue"><Clock3 :size="17" /></span><div><small>运行时间</small><strong>{{ uptime }}</strong></div><em>v{{ store.engineVersion || '—' }}</em></div>
+      <div class="status-item"><span class="status-item-icon purple"><MemoryStick :size="17" /></span><div><small>Honk 内存</small><strong>{{ formatBytes(rss) }}</strong></div><em v-if="hasCgroupLimit">{{ cgroupUsage.toFixed(0) }}%</em></div>
+      <div class="status-item"><span class="status-item-icon orange"><Waypoints :size="17" /></span><div><small>活跃连接</small><strong>{{ totalConnections }} 条会话</strong></div><em>{{ counts.tcp ?? 0 }} TCP · {{ counts.udp ?? 0 }} UDP</em></div>
+      <div class="status-item"><span class="status-item-icon green"><ShieldCheck :size="17" /></span><div><small>节点健康</small><strong>{{ healthCounts.good }} / {{ healthNodes.length }} 正常</strong></div><em class="ok">{{ lifecycle.label }}</em></div>
     </section>
 
     <div v-if="errors.includes('runtime')" class="banner error overview-error"><RefreshCw :size="14" />暂时无法读取运行状态，下面显示的是上一次成功的数据。</div>
 
-    <section class="kpi-grid stagger">
-      <article class="kpi-card panel">
-        <div class="kpi-head"><span class="kpi-icon down"><ArrowDown :size="16" /></span><span class="kpi-label">实时下载</span><span class="kpi-badge indigo">DOWN</span></div>
-        <div class="kpi-value">{{ formatRate(rates.down) }}</div>
-        <Sparkline :values="downHistory" color="var(--accent)" :height="39" />
-        <div class="kpi-foot">累计下载 <b>{{ formatBytes(traffic.bytes?.download) }}</b></div>
-      </article>
-      <article class="kpi-card panel">
-        <div class="kpi-head"><span class="kpi-icon up"><ArrowUp :size="16" /></span><span class="kpi-label">实时上传</span><span class="kpi-badge teal">UP</span></div>
-        <div class="kpi-value">{{ formatRate(rates.up) }}</div>
-        <Sparkline :values="upHistory" color="var(--up)" :height="39" />
-        <div class="kpi-foot">累计上传 <b>{{ formatBytes(traffic.bytes?.upload) }}</b></div>
-      </article>
-      <article class="kpi-card panel">
-        <div class="kpi-head"><span class="kpi-icon memory"><MemoryStick :size="16" /></span><span class="kpi-label">Honk 内存</span><span class="kpi-badge">RSS</span></div>
-        <div class="kpi-value">{{ formatBytes(rss) }}</div>
-        <Sparkline :values="memoryValues" color="var(--accent-2)" :height="39" />
-        <div class="kpi-foot"><template v-if="cgroup"><span>cgroup {{ formatBytes(cgroup.current_bytes) }}<template v-if="hasCgroupLimit"> / {{ formatBytes(cgroup.limit_bytes) }}</template></span><b v-if="hasCgroupLimit">{{ cgroupUsage.toFixed(1) }}%</b></template><span v-else>常驻内存，cgroup 未报告</span></div>
-      </article>
-      <article class="kpi-card panel">
-        <div class="kpi-head"><span class="kpi-icon conn"><Waypoints :size="16" /></span><span class="kpi-label">活跃连接</span><span class="kpi-badge">LIVE</span></div>
-        <div class="kpi-value">{{ totalConnections }}</div>
-        <div class="conn-split"><div><span class="split-dot tcp"></span><div><b>{{ counts.tcp ?? '—' }}</b><small>TCP</small></div></div><div><span class="split-dot udp"></span><div><b>{{ counts.udp ?? '—' }}</b><small>UDP</small></div></div></div>
-        <div class="kpi-foot"><span>Honk 观察到的用户态连接</span></div>
-      </article>
+    <section class="panel live-traffic-panel">
+      <div class="live-traffic-head"><div><h2>实时流量</h2><p>当前网络吞吐与最近 5 分钟趋势</p></div><span class="quiet-badge">最近 5 分钟</span></div>
+      <div class="chart-metrics">
+        <div class="chart-metric"><span class="metric-icon"><ArrowDown :size="17" /></span><div><small>下载</small><strong class="value-blue">{{ formatRate(rates.down) }}</strong></div></div>
+        <div class="chart-metric"><span class="metric-icon cyan"><ArrowUp :size="17" /></span><div><small>上传</small><strong class="value-cyan">{{ formatRate(rates.up) }}</strong></div></div>
+      </div>
+      <TrafficChart :samples="historySamples" />
+
+      <section class="live-breakdown">
+        <div class="breakdown-head"><div><h3>实时流量明细</h3><p>看清当前速率来自哪条连接、命中哪条规则</p></div><div class="segmented"><button type="button" :class="{ active: trafficTab === 'connections' }" @click="trafficTab = 'connections'">按连接</button><button type="button" :class="{ active: trafficTab === 'rules' }" @click="trafficTab = 'rules'">按规则</button></div></div>
+        <div v-if="trafficTab === 'connections'" class="traffic-list">
+          <div v-for="row in liveConnections" :key="row.id" class="traffic-row">
+            <div class="traffic-target"><strong>{{ row.target }}</strong><small>{{ row.source }} · {{ row.protocol }}</small></div>
+            <div><span class="rule-chip">{{ row.rule }}</span></div>
+            <span class="traffic-exit"><i></i>{{ row.exit }}</span>
+            <div class="traffic-rate"><strong>↓ {{ formatRate(row.down) }}</strong><small>↑ {{ formatRate(row.up) }}</small></div>
+          </div>
+          <div v-if="!liveConnections.length" class="empty compact"><Network :size="22" /><strong>当前没有活跃连接</strong></div>
+        </div>
+        <div v-else class="traffic-list">
+          <div v-for="row in trafficRules" :key="row.key" class="traffic-row">
+            <div class="traffic-target"><strong>{{ row.exit }}</strong><small>{{ row.count }} 条活跃连接</small></div>
+            <div><span class="rule-chip">{{ row.rule }}</span></div>
+            <span class="traffic-exit"><i></i>{{ row.exit }}</span>
+            <div class="traffic-rate"><strong>↓ {{ formatRate(row.down) }}</strong><small>↑ {{ formatRate(row.up) }}</small></div>
+          </div>
+          <div v-if="!trafficRules.length" class="empty compact"><ListFilter :size="22" /><strong>暂无可汇总的规则流量</strong></div>
+        </div>
+      </section>
     </section>
 
-    <section class="overview-bento overview-reimagined">
-      <article class="panel panel-pad traffic-workbench">
-        <div class="panel-head traffic-head">
-          <div><span class="kicker">TRAFFIC DESTINATIONS</span><h2>流量去向</h2></div>
-          <div class="traffic-head-tags"><span class="tag accent">累计 {{ formatBytes(outboundTotal) }}</span></div>
-        </div>
-        <div class="traffic-workbench-grid ledger-only">
-          <section class="ledger-zone">
-            <div class="zone-title"><span>累计构成</span></div>
-            <div v-if="outboundDisplay.length" class="ledger-visual">
-              <DonutChart :items="outboundDisplay.map(e => ({ name: e.name, value: e.value, color: e.color }))" :center-value="formatBytes(outboundTotal)" center-label="累计流量" />
-              <div ref="ledgerScroller" class="ledger-shelf" tabindex="0" aria-label="路由出口累计流量，可用鼠标滚轮横向浏览" @wheel="wheelLedger">
-                <div v-for="item in outboundDisplay" :key="item.key" class="ledger-card" :class="{ changed: (item.recent || 0) > 0 }" :style="{ '--card-color': item.color }">
-                  <div class="ledger-card-head"><i :style="{ background: item.color }"></i><b>{{ item.name }}</b><small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small></div>
-                  <strong>{{ formatBytes(item.value) }}</strong>
-                  <div class="ledger-card-bar"><i :style="{ width: Math.max(0, Math.min(100, outboundTotal > 0 ? item.value / outboundTotal * 100 : 0)) + '%', background: item.color }"></i></div>
-                  <div class="ledger-card-foot"><span>近 5 秒</span><em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent === undefined">无法归因</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em></div>
-                </div>
-              </div>
-            </div>
-            <div v-else class="empty compact"><Network :size="24" /><strong>还没有可显示的累计流量</strong><span>等待 Honk 运行累计或出站账本样本。</span></div>
-            <div v-if="outboundDisplay.length" class="ledger-summary">
-              <span class="ledger-live"><i class="dot" :class="outboundLive ? 'good' : ''"></i>{{ !outboundLive ? '已建立累计基线' : outboundChanged ? `${outboundChanged} 个出口近 5 秒有新增` : '近 5 秒无新增，累计保留' }}<small v-if="outboundLastAt"> · 刷新于 {{ formatClock(outboundLastAt) }}</small></span>
-              <div v-if="unattributedBytes > 0 && ledgerReconcileText" class="ledger-reconcile" :class="ledgerTone"><b>{{ ledgerBadge }}</b><span>{{ ledgerReconcileText }}</span></div>
-            </div>
-          </section>
-        </div>
-        <div class="flow-zone live-flow-zone">
-          <div class="zone-title live-flow-title"><span>活跃连接曲线</span><small>{{ connections.length }} 条活跃会话</small></div>
-          <div class="flow-viewport" :class="{ scrollable: flowScrollable }">
-            <div class="flow-scroll" tabindex="0" aria-label="活跃连接曲线，可用鼠标滚轮上下查看更多来源与出口">
-              <FlowMap :connections="connections" :names="entityNames" :exit-colors="flowExitColors" @overflow="flowScrollable = $event" />
-            </div>
-            <span v-if="flowScrollable" class="flow-scroll-hint" aria-hidden="true">↕ 滚轮上下滑动查看全部</span>
-          </div>
-        </div>
-      </article>
+    <section class="panel destination-full" :class="{ 'show-all': exitsExpanded }">
+      <div class="destination-head"><div><h2>流量去向</h2><p>{{ sortedExits.length }} 个出口 · 累计 {{ formatBytes(outboundTotal) }} · 所有条目都可查看</p></div><div class="destination-tools"><label class="exit-search"><Search :size="14" /><input v-model="exitSearch" placeholder="搜索出口"></label><select v-model="exitSort" aria-label="出口排序"><option value="bytes">按流量</option><option value="name">按名称</option><option value="recent">按近期新增</option></select><button class="btn" type="button" @click="exitsExpanded = !exitsExpanded">{{ exitsExpanded ? '收起列表' : '展开全部' }}</button></div></div>
+      <div v-if="outboundDisplay.length" class="share-strip" aria-label="流量占比"><i v-for="item in outboundDisplay" :key="item.key" :style="{ width: Math.max(.25, exitPercent(item)) + '%', background: item.color }"></i></div>
+      <div v-if="sortedExits.length" class="exit-list">
+        <article v-for="item in sortedExits" :key="item.key" class="exit-row">
+          <div class="exit-name"><i :style="{ background: item.color }"></i><div><strong>{{ item.name }}</strong><small>{{ item.kind === 'builtin' ? '内置出口' : item.kind === 'group' ? '策略组' : '其他出口' }} · {{ item.active }} 条活跃连接</small></div></div>
+          <div class="exit-value"><strong>{{ formatBytes(item.value) }}</strong><small>{{ exitPercent(item).toFixed(1) }}%</small></div>
+          <div class="exit-share"><span><i :style="{ width: Math.max(.3, exitPercent(item)) + '%', background: item.color }"></i></span><em v-if="item.recent === null">采样中…</em><em v-else-if="item.recent === undefined">无法归因</em><em v-else-if="item.recent > 0">+{{ formatBytes(item.recent) }} / 5 秒</em><em v-else class="idle">近 5 秒无新增</em></div>
+        </article>
+      </div>
+      <div v-else class="empty compact"><Network :size="22" /><strong>{{ exitSearch ? '没有匹配的出口' : '还没有可显示的累计流量' }}</strong></div>
+      <div class="destination-foot"><span>出口较多时在卡片内部滚动；点击“展开全部”也可完整显示。</span><span>显示 {{ sortedExits.length }} / {{ outboundDisplay.length }}</span></div>
     </section>
     <div class="overview-stamp"><span class="dot good"></span>最后更新 {{ updatedAt ? formatClock(updatedAt) : '—' }} · 隐藏标签页时暂停轮询</div>
   </div>
