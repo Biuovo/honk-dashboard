@@ -4,7 +4,6 @@ import { Activity, ArrowDown, ArrowUp, Clock3, Cpu, ListFilter, MemoryStick, Net
 import { apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
-import TrafficChart from '../components/TrafficChart.vue'
 import DonutChart from '../components/DonutChart.vue'
 import Sparkline from '../components/Sparkline.vue'
 
@@ -319,13 +318,7 @@ watch(() => store.refreshTick, () => void loadAll())
 
     <div v-if="errors.includes('runtime')" class="banner error overview-error"><RefreshCw :size="14" />暂时无法读取运行状态，下面显示的是上一次成功的数据。</div>
 
-    <section class="panel live-traffic-panel compact-traffic-panel">
-      <div class="live-traffic-compact-head">
-        <div><h2>实时流量</h2><span class="live-traffic-sub">最近 5 分钟趋势</span></div>
-        <div class="chart-legend-inline"><span><i class="down"></i>下载</span><span><i class="up"></i>上传</span></div>
-      </div>
-      <TrafficChart :samples="historySamples" compact />
-
+    <section class="panel live-traffic-panel detail-only-panel">
       <section class="live-breakdown">
         <div v-if="outboundDisplay.length" class="composition-strip" :class="{ filtered: !!selectedExitFilter }">
           <div class="composition-donut"><DonutChart :items="compositionItems" :selected-name="selectedExitFilter?.name" :center-value="formatBytes(outboundTotal)" center-label="累计流量" @select="selectExit" /></div>

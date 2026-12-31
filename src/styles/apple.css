@@ -408,7 +408,10 @@ html[data-palette] .final-kpi-grid .conn-split small { display:block; color:var(
 html[data-palette] .final-kpi-grid .split-dot { width:3px; height:24px; border-radius:3px; background:var(--accent); }
 html[data-palette] .final-kpi-grid .split-dot.udp { background:var(--up); }
 html[data-palette] .final-kpi-grid .kpi-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding-top:6px; color:var(--faint); font-size:10.5px; white-space:nowrap; }
-html[data-palette] .final-kpi-grid .kpi-foot b { color:var(--muted); font-weight:600; }
+/* Traffic detail card without the duplicate realtime curve */
+html[data-palette] .detail-only-panel { padding:22px; }
+html[data-palette] .detail-only-panel .live-breakdown { padding-top:0; margin-top:0; border-top:0; }
+html[data-palette] .detail-only-panel .composition-strip { margin-top:0; }
 html[data-palette] .kpi-conn-card:hover { border-color:color-mix(in srgb,var(--accent) 30%,var(--line)); box-shadow:var(--shadow-sm); }
 @media(max-width:1080px) {
   html[data-palette] .final-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }

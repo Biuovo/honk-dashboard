@@ -67,7 +67,8 @@ try {
   assert((await text('.live-traffic-panel')).includes('www.google.com') && (await text('.live-traffic-panel')).includes('dport(443)') && (await text('.live-traffic-panel')).includes('HK 01'), 'live traffic identifies target, matched rule and final exit');
   assert(!(await text('.live-traffic-panel')).includes('未记录命中规则'), 'connections without a rule expression show default-routing semantics instead of an unknown-rule placeholder');
   assert((await evaluate(`getComputedStyle(document.querySelector('.traffic-list')).overflowY`)) === 'auto', 'live traffic details scroll inside their fixed-height card');
-  assert(await visible('.traffic-chart'), 'large real traffic history chart is visible');
+  assert(await evaluate(`!document.querySelector('.traffic-chart')`), 'duplicate realtime traffic curve panel is removed');
+  assert(await evaluate(`Array.from(document.querySelectorAll('.donut-arc')).every(c => parseFloat(c.getAttribute('stroke-dasharray')) >= 12)`), 'small donut slices are widened to a minimum clickable arc');
   assert(await visible('.composition-strip .donut') && (await text('.composition-strip')).includes('累计构成') && (await text('.composition-strip')).includes('Proxy'), 'cumulative composition donut and per-exit shares are immediately visible');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-tabs, .breakdown-head')).length`).catch(() => 0);
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按规则')).click()`);
@@ -92,7 +93,7 @@ try {
   await evaluate(`document.querySelector('.exit-ledger .destination-tools .btn').click()`);
   assert(await evaluate(`document.querySelector('.exit-ledger').classList.contains('show-all')`), 'destination list can expand beyond its internal scroll height');
   await evaluate(`document.querySelector('.exit-ledger .destination-tools .btn').click()`);
-  assert((await evaluate(`document.querySelector('.compact-traffic-panel .traffic-chart').getBoundingClientRect().height`)) <= 130, 'realtime chart is compact so the detail list owns most of the card');
+  assert(await evaluate(`!document.querySelector('.live-traffic-panel .traffic-chart')`), 'realtime traffic curve panel is removed to avoid duplicating KPI sparklines');
   await screenshot('02c-overview-exits-tab.png');
   await evaluate(`Array.from(document.querySelectorAll('.breakdown-head .segmented button')).find(b => b.textContent.includes('按连接')).click()`);
   await screenshot('01-overview-light.png');
