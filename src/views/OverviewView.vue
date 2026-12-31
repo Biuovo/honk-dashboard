@@ -320,14 +320,12 @@ const hoveredExitName = ref('')
 const zoomSegments = computed(() => {
   const items = compositionItems.value.filter(item => item.value > 0)
   const sumValue = items.reduce((s, item) => s + item.value, 0) || 1
-  const floor = Math.min(0.14, 0.86 / Math.max(1, items.length))
-  const weights = items.map(item => Math.max(item.value / sumValue, floor))
-  const weightSum = weights.reduce((a, b) => a + b, 0) || 1
-  return items.map((item, i) => ({
-    ...item,
-    share: item.value / sumValue,
-    widthPct: (weights[i] / weightSum) * 100,
-  }))
+  // Dynamic but compressed widths: large exits stand out without becoming long banners; tiny exits stay >= 112px.
+  return items.map(item => {
+    const share = item.value / sumValue
+    const blockWidth = Math.round(Math.min(188, Math.max(112, 96 + Math.sqrt(share) * 100)))
+    return { ...item, share, blockWidth }
+  })
 })
 
 let timers: ReturnType<typeof setInterval>[] = []
@@ -383,12 +381,12 @@ watch(() => store.refreshTick, () => void loadAll())
                 type="button"
                 class="zoom-seg"
                 :class="{ selected: selectedExitKey === seg.key, dimmed: (hoveredExitName || selectedExitFilter?.name) && (hoveredExitName || selectedExitFilter?.name) !== seg.name }"
-                :style="{ backgroundColor: seg.color, flexGrow: seg.widthPct }"
+                :style="{ backgroundColor: seg.color, width: `${seg.blockWidth}px` }"
                 :title="`${seg.name}：真实占比 ${(seg.share * 100).toFixed(2)}%，${formatBytes(seg.value)}（点击筛选明细）`"
                 @mouseenter="hoveredExitName = seg.name"
                 @mouseleave="hoveredExitName = ''"
                 @click="toggleExit(seg.name)"
-              ><span class="zoom-seg-name">{{ seg.name }}</span><b>{{ (seg.share * 100).toFixed(1) }}%</b></button>
+              ><span class="zoom-seg-name">{{ seg.name }}</span><b>{{ (seg.share * 100).toFixed(seg.share < 0.0005 ? 2 : 1) }}%</b></button>
             </div>
             <div class="composition-legend">
               <button v-for="item in compositionItems" :key="item.key" type="button" class="composition-chip" :class="{ selected: selectedExitKey === item.key }" :style="{ '--chip-color': item.color }" :title="`查看「${item.name}」的累计明细（真实占比 ${(exitPercent(item)).toFixed(2)}%）`" @mouseenter="hoveredExitName = item.name" @mouseleave="hoveredExitName = ''" @click="toggleExit(item.name)">
