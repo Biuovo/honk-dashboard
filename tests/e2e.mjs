@@ -156,7 +156,7 @@ try {
   await evaluate(`document.querySelector('.conn-table .expand-btn').click()`); await sleep(150); assert(await visible('.conn-detail'), 'connection detail expands'); await screenshot('04-connections-light.png');
   await evaluate(`document.querySelector('.rail-item[data-nav="rules"]').click()`); await until('rules loaded', async () => (await evaluate(`document.querySelectorAll('.rule-row-v2').length`)) >= 5); await screenshot('05-rules-light.png');
   await evaluate(`document.querySelector('.rail-item[data-nav="dns"]').click()`); await until('DNS loaded', () => visible('.dns-view')); await screenshot('06-dns-query-light.png');
-  await evaluate(`document.querySelector('.rail-item[data-nav="logs"]').click()`); await until('native logs loaded', async () => (await evaluate(`document.querySelectorAll('.log-line').length`)) >= 6); await screenshot('08-logs-light.png');
+  assert(await evaluate(`!document.querySelector('[data-nav="logs"]') && document.querySelectorAll('.rail-item').length === 6`), 'logs navigation entry is removed from sidebar and dock');
 
   await evaluate(`document.querySelector('.rail-item[data-nav="settings"]').click()`); await until('settings loaded', () => visible('.appearance-panel'));
   assert((await evaluate(`document.querySelectorAll('.palette-choice').length`)) === 12, 'settings offers twelve coordinated palettes');
