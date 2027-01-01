@@ -512,9 +512,39 @@ html[data-palette] .compact-node-sub em { margin-left:auto; font-style:normal; f
 html[data-palette] .compact-node-sub em.active-tag { background:var(--accent-soft); color:var(--accent); font-weight:600; }
 html[data-palette] .compact-node-sub em.idle-tag { background:var(--surface-3); color:var(--muted); }
 @media(max-width:760px) {
-  html[data-palette] .proxy-page .proxy-group-head { padding:12px; flex-wrap:wrap; gap:8px; }
-  html[data-palette] .proxy-page .group-current { margin-left:42px; }
-  html[data-palette] .proxy-page .compact-node-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html[data-palette] .proxy-page .proxy-rule-list { gap:14px; }
+  html[data-palette] .proxy-page .proxy-toolbar .exit-search { height:42px; }
+  html[data-palette] .proxy-page .proxy-toolbar .exit-search input { font-size:16px; }
+  html[data-palette] .proxy-page .proxy-toolbar .btn { height:40px; padding:0 15px; font-size:13px; }
+  html[data-palette] .proxy-page .proxy-toolbar .segmented button { min-height:32px; padding:6px 14px; font-size:13px; }
+  html[data-palette] .proxy-page .proxy-group-card { border-radius:18px; }
+  html[data-palette] .proxy-page .proxy-group-head { padding:15px 15px 14px; flex-wrap:wrap; gap:12px 10px; min-height:0; }
+  html[data-palette] .proxy-page .group-logo { order:1; width:40px; height:40px; border-radius:11px; font-size:18px; flex:none; }
+  html[data-palette] .proxy-page .group-logo svg { width:20px; height:20px; }
+  html[data-palette] .proxy-page .group-title { order:2; flex:1 1 calc(100% - 52px); min-width:0; }
+  html[data-palette] .proxy-page .group-title h2 { font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  html[data-palette] .proxy-page .group-title p { margin-top:3px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  html[data-palette] .proxy-page .group-current { order:3; margin-left:0; flex:none; padding:6px 11px; border-radius:10px; gap:8px; }
+  html[data-palette] .proxy-page .current-exit-flag { width:24px; height:18px; }
+  html[data-palette] .proxy-page .group-current strong, html[data-palette] .proxy-page .current-exit-chip b { font-size:13.5px; }
+  html[data-palette] .proxy-page .group-lat { order:4; flex:none; min-width:52px; }
+  html[data-palette] .proxy-page .group-lat b { font-size:15px; }
+  html[data-palette] .proxy-page .group-actions { order:5; margin-left:auto; gap:8px; flex:none; }
+  html[data-palette] .proxy-page .group-actions .btn { height:38px; padding:0 14px; font-size:13px; border-radius:10px; }
+  html[data-palette] .proxy-page .expand-button { width:38px; height:38px; border-radius:10px; }
+  html[data-palette] .proxy-page .node-dots { gap:5px; padding:0 16px 14px; }
+  html[data-palette] .proxy-page .node-dots i { width:8px; height:8px; }
+  html[data-palette] .proxy-page .node-dots span { font-size:12px; margin-left:6px; }
+  html[data-palette] .proxy-page .compact-node-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:12px 14px 14px; border-top:1px solid var(--line); }
+  html[data-palette] .proxy-page .proxy-node { padding:12px 12px; border-radius:13px; min-height:62px; }
+  html[data-palette] .compact-node-top { gap:7px; }
+  html[data-palette] .compact-node-top .node-flag { width:24px; height:18px; border-radius:4px; }
+  html[data-palette] .compact-node-top .member-label { flex:1; min-width:0; font-size:13.5px; }
+  html[data-palette] .compact-node-top .node-lat { font-size:13px; }
+  html[data-palette] .compact-node-sub { margin-top:7px; font-size:11px; line-height:1.3; }
+  html[data-palette] .compact-node-sub > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  html[data-palette] .compact-node-sub i { flex:none; }
+  html[data-palette] .compact-node-sub em { flex:none; font-size:10.5px; padding:1.5px 6px; }
 }
 @media(max-width:760px) {
   html[data-palette] .compact-traffic-panel { padding:18px 16px; }

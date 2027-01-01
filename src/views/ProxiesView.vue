@@ -273,7 +273,7 @@ watch(() => store.refreshTick, () => void loadAll())
           </header>
           <div v-if="expandedGroupId !== group.id" class="node-dots"><i v-for="row in rowsFor(group)" :key="row.member.id" :class="latencyClass(row.info)"></i><span>点击展开选择节点</span></div>
           <div v-else class="node-grid member-row compact-node-grid">
-            <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="proxy-node member-card" :class="{ selected: row.selected }" :disabled="busy.has(group.id) || !canSelect(group)" @click="selectMember(group, row)">
+            <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="proxy-node member-card" :class="{ selected: row.selected }" :title="row.member.name" :disabled="busy.has(group.id) || !canSelect(group)" @click="selectMember(group, row)">
               <div class="compact-node-top"><span class="node-flag"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else :is="protocolIcon(protocolOf(row.member))" :size="14" /></span><strong class="member-label">{{ row.member.name }}</strong><span class="node-lat" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span></div>
               <div class="compact-node-sub"><span>{{ protocolOf(row.member) }}</span><i>·</i><span>{{ regionForMember(row.member)?.label || '节点' }}</span><em v-if="row.selected" class="active-tag">当前</em><em v-else-if="row.info?.state !== 'healthy'" class="idle-tag">未测</em></div>
             </button>

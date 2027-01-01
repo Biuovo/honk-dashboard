@@ -182,7 +182,10 @@ try {
   assert(await visible('.mobile-dock'), 'mobile keeps bottom navigation'); await screenshot('13-mobile-overview.png');
   await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(200); await screenshot('13b-mobile-overview-flow.png'); await evaluate(`window.scrollTo(0, 0)`);
   await evaluate(`document.querySelector('.dock-item[data-nav="proxies"]').click()`); await until('mobile proxies rendered', async () => (await evaluate(`document.querySelectorAll('.group-v2').length`)) === 2);
-  assert(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 1`), 'mobile proxies fit without overflow'); await screenshot('14-mobile-proxies.png');
+  assert(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 1`), 'mobile proxies fit without overflow');
+  const mobileProxySize = await evaluate(`(() => { const node = document.querySelector('.proxy-node'); const label = node.querySelector('.member-label'); const sub = node.querySelector('.compact-node-sub'); const btn = document.querySelector('.proxy-group-head .group-actions .btn'); return { name: parseFloat(getComputedStyle(label).fontSize), sub: parseFloat(getComputedStyle(sub).fontSize), btnH: btn.getBoundingClientRect().height, nodeH: node.getBoundingClientRect().height, overflow: Array.from(document.querySelectorAll('.proxy-node')).some(n => n.scrollWidth > n.clientWidth + 1) }; })()`);
+  assert(mobileProxySize.name >= 13 && mobileProxySize.sub >= 10.5 && mobileProxySize.btnH >= 38 && mobileProxySize.nodeH >= 58 && !mobileProxySize.overflow, `mobile proxy cards and touch targets are comfortably sized: ${JSON.stringify(mobileProxySize)}`);
+  await screenshot('14-mobile-proxies.png');
   await evaluate(`document.querySelector('.dock-item[data-nav="settings"]').click()`); await until('mobile settings rendered', () => visible('.appearance-panel')); await screenshot('15-mobile-settings.png');
   assert(pageErrors.length === 0, `no uncaught page errors (${pageErrors.join('; ')})`);
   console.log(JSON.stringify({ ok: true, assertions: assertions.length, screenshots: (await fs.readdir(shotDir)).filter((f) => f.endsWith('.png')), pageErrors }));
